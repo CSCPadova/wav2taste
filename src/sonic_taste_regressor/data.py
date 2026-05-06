@@ -12,7 +12,9 @@ This module:
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -27,6 +29,13 @@ from torch.utils.data import Dataset
 from sonic_taste_regressor.constants import DATASET_ID, TARGETS
 
 log = logging.getLogger(__name__)
+
+# Optional NFS-friendly path: if set and present, audio files are read directly
+# from <SONIC_DATASET_DIR>/<row["audio_path"]> instead of via hf_hub_download.
+# This bypasses huggingface_hub's per-call WeakFileLock (fcntl.flock), which
+# returns EIO on some NFS mounts (notably the cluster's). Pre-stage the files
+# once with `snapshot_download(repo_id, repo_type="dataset", local_dir=...)`.
+DATASET_DIR_ENV = "SONIC_DATASET_DIR"
 
 
 @dataclass
@@ -85,13 +94,21 @@ class TasteDataset(Dataset[Sample]):
     def __len__(self) -> int:
         return len(self._ds)
 
-    def __getitem__(self, idx: int) -> Sample:
-        row = self._ds[idx]
-        local_path = hf_hub_download(
+    def _resolve_audio_path(self, rel_path: str) -> str:
+        local_dir = os.environ.get(DATASET_DIR_ENV)
+        if local_dir:
+            candidate = Path(local_dir) / rel_path
+            if candidate.is_file():
+                return str(candidate)
+        return hf_hub_download(
             repo_id=self._dataset_id,
-            filename=row["audio_path"],
+            filename=rel_path,
             repo_type="dataset",
         )
+
+    def __getitem__(self, idx: int) -> Sample:
+        row = self._ds[idx]
+        local_path = self._resolve_audio_path(row["audio_path"])
         # soundfile uses bundled libsndfile and avoids torchaudio's torchcodec
         # path, which would require FFmpeg shared libs that aren't on the
         # cluster compute nodes. Returns (T,) for mono or (T, C) for stereo.

@@ -41,6 +41,9 @@ export HF_HUB_CACHE=$NFS/huggingface_cache/hub
 export HF_DATASETS_CACHE=$NFS/huggingface_cache/datasets
 export TRANSFORMERS_CACHE=$HF_HUB_CACHE
 export TORCH_HOME=$NFS/torch_cache
+# Pre-staged audio files; data.py reads from here directly to avoid
+# huggingface_hub's per-call WeakFileLock, which fails with EIO on this NFS.
+export SONIC_DATASET_DIR=$NFS/dataset_audio
 mkdir -p "$HF_HUB_CACHE" "$HF_DATASETS_CACHE" "$TORCH_HOME"
 
 cd /home/spanio/jobs/sonic-taste-regressor
