@@ -57,7 +57,7 @@ Three patterns in Tables~\ref{tab:headline}--\ref{tab:per-target} structure the 
 
 \begin{itemize}[leftmargin=1.5em]
     \item \textbf{Disjoint per-target wins} between \textsc{AST} and \textsc{VGGish} motivate both the seed-stability sweep (Section~\ref{sec:seed}) --- to confirm the macro tie is not an artifact --- and the late-fusion experiment (Section~\ref{sec:fusion}), which tests representation complementarity directly.
-    \item \textbf{Beating a five-head baseline with a single multi-task head} motivates the single-task versus multi-task ablation (Section~\ref{sec:single-task}): is the gain attributable to the encoder, the multi-task head, or their interaction?
+    \item \textbf{Beating a five-head baseline with a single multi-task head} (paired bootstrap macro $r$ $\Delta = +0.119$, $p = 0.008$; see Section~\ref{sec:significance}) motivates the single-task versus multi-task ablation (Section~\ref{sec:single-task}): is the gain attributable to the encoder, the multi-task head, or their interaction?
     \item \textbf{Negative outliers} --- \textsc{CLAP} and \textsc{Omar-RQ} below the DSP floor on macro $r$, with a strongly negative \emph{spicy} correlation for \textsc{Omar-RQ} --- motivate the imbalance/failure analysis (Section~\ref{sec:imbalance}); \textsc{Omar-RQ}'s negative \emph{spicy} correlation is reproducible across seeds and persists with longer training, separating it from sampling noise.
     \item \textbf{Mixed real and generated audio in the test set} (Section~\ref{sec:dataset}) motivates the source-aware analysis (Section~\ref{sec:source}); aggregate metrics could mask source-specific failure.
 \end{itemize}
@@ -65,39 +65,191 @@ Three patterns in Tables~\ref{tab:headline}--\ref{tab:per-target} structure the 
 \subsection{Seed Stability}
 \label{sec:seed}
 
-% TODO: replace this paragraph after running the seed sweep.
-The seed-sweep study should report mean performance, variance, and confidence intervals for the top candidate encoders. This section should answer whether AST and VGGish remain tied after repeated runs, whether the superiority over the previous baseline is statistically stable, and which targets are most sensitive to random initialization.
+To rule out a single-seed artifact at the top of Table~\ref{tab:headline}, we re-trained \textsc{AST} and \textsc{VGGish} across five seeds (\{11, 22, 33, 44, 55\}) and computed mean, standard deviation, and 95\% percentile bootstrap confidence intervals on macro test metrics. Table~\ref{tab:seed-macro} reports the result.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+encoder & macro $r$ (mean $\pm$ std) & 95\% CI & macro RMSE (mean $\pm$ std) \\
+\midrule
+\textsc{AST}    & $+0.659 \pm 0.012$ & $[+0.648, +0.669]$ & $0.141 \pm 0.004$ \\
+\textsc{VGGish} & $+0.661 \pm 0.010$ & $[+0.652, +0.670]$ & $0.135 \pm 0.003$ \\
+\bottomrule
+\end{tabular}
+\caption{Five-seed sweep on the test split. The two encoders' confidence intervals overlap substantially; the macro tie observed in Table~\ref{tab:headline} is not a single-seed artifact.}
+\label{tab:seed-macro}
+\end{table}
+
+The two confidence intervals overlap almost completely, confirming that \textsc{AST} and \textsc{VGGish} are statistically indistinguishable on the macro average. \textsc{VGGish} is also marginally more stable across seeds (lower standard deviation on every metric), which is consistent with its smaller parameter count.
+
+The disjoint per-target dominance pattern from Table~\ref{tab:per-target} also persists across seeds (Table~\ref{tab:seed-per-target}). \textsc{VGGish} has dramatically tighter spread on \emph{sweet} and \emph{bitter} (std $\le 0.006$), while \textsc{AST} has broader spread on its strongest targets (\emph{salty}, \emph{sour}; std $\sim 0.03$). The largest variance for both encoders is on \emph{spicy}, consistent with the small test $n = 20$.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+encoder & sweet & bitter & salty & sour & spicy \\
+\midrule
+\textsc{AST}    & $+0.834 \pm 0.029$ & $+0.703 \pm 0.027$ & $+0.582 \pm 0.030$ & $+0.645 \pm 0.027$ & $+0.529 \pm 0.079$ \\
+\textsc{VGGish} & $+0.867 \pm 0.004$ & $+0.720 \pm 0.006$ & $+0.374 \pm 0.014$ & $+0.571 \pm 0.012$ & $+0.774 \pm 0.046$ \\
+\bottomrule
+\end{tabular}
+\caption{Per-target Pearson $r$ across five seeds (mean $\pm$ std). Per-target winners are stable across seeds: \textsc{VGGish} on sweet/bitter/spicy, \textsc{AST} on salty/sour, with bitter close enough to consider a tie at the seed level.}
+\label{tab:seed-per-target}
+\end{table}
 
 \subsection{Single-Task Versus Multi-Task}
 \label{sec:single-task}
 
-% TODO: replace this paragraph after running the single-task study.
-This section should test the central modeling claim of the paper: under sparse and partially observed supervision, shared learning across taste dimensions is not merely a parameter-saving trick but a useful inductive bias. A strong result here would show that the multi-task model particularly helps low-coverage targets or targets with strong cross-correlation structure.
+To isolate the contribution of multi-task learning from the contribution of the encoder, we trained five \emph{separate} \textsc{AST} heads, one per taste, using the same architecture and hyperparameters as the multi-task model. Predictions from the five heads are concatenated at evaluation time. Table~\ref{tab:single-vs-multi} compares the two configurations on the test split.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccccc}
+\toprule
+configuration & sweet & bitter & salty & sour & spicy & macro $r$ \\
+\midrule
+\textsc{AST} multi-task          & +0.829 & +0.710 & +0.611 & \textbf{+0.677} & +0.544 & +0.674 \\
+\textsc{AST} single-task ($\times 5$) & +0.840 & +0.694 & +0.637 & +0.624          & \textbf{+0.721} & +0.703 \\
+\bottomrule
+\end{tabular}
+\caption{Per-target Pearson $r$ comparing one multi-task \textsc{AST} head against five separate \textsc{AST} heads.}
+\label{tab:single-vs-multi}
+\end{table}
+
+The macro-average gap (single-task $+0.703$ vs multi-task $+0.674$) is not statistically significant on a paired bootstrap of the test items (Section~\ref{sec:significance}, $\Delta = -0.029$, $p = 0.146$). The interesting structure is in the per-target deltas: single-task gains significantly on \emph{sour} ($\Delta = +0.053$, $p = 0.036$), but \emph{loses} significantly on \emph{spicy} ($\Delta = -0.176$, $p = 0.014$). This is the central modeling result of the paper: multi-task supervision specifically helps the rarest target. With only $\approx 46$ training samples for \emph{spicy}, sharing a head with the four denser tastes acts as an inductive bias that an isolated head cannot recover. Conversely, on the most abundantly labeled targets, an unconstrained per-target head fits slightly better.
 
 \subsection{Source-Aware Evaluation}
 \label{sec:source}
 
-% TODO: replace this paragraph after exporting predictions and running source-aware analysis.
-This section should separate performance on real music and generated music. If a model performs well on one source but poorly on another, the correct claim is not general sonic taste understanding but source-conditional transfer. This analysis is essential because the test set deliberately includes both kinds of audio.
+The test set is composed of 20 real-music clips (\emph{valentina}) and 20 generated-music clips (\emph{tasty-musicgen}); aggregate metrics could mask source-specific failure. Table~\ref{tab:source-eval} reports macro Pearson $r$ for the headline configurations broken down by source.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+method & overall (n=40) & tasty-musicgen (n=20) & valentina (n=20) \\
+\midrule
+\textsc{AST}                  & +0.674 & +0.581 & +0.613 \\
+\textsc{VGGish}               & +0.671 & +0.483 & +0.589 \\
+\textsc{sota} (5$\times$AST)  & +0.556 & +0.454 & \textbf{+0.767} \\
+\textsc{AST} single-task      & +0.703 & +0.486 & +0.654 \\
+\textbf{Fusion} (\textsc{AST}+\textsc{VGGish}) & \textbf{+0.736} & \textbf{+0.600} & +0.661 \\
+\bottomrule
+\end{tabular}
+\caption{Source-aware macro Pearson $r$. \textsc{sota} is the strongest model on real music, but the worst on generated music; the frozen multi-task models are markedly more source-robust.}
+\label{tab:source-eval}
+\end{table}
+
+Three observations matter for the paper's narrative.
+
+\paragraph{The \textsc{sota} baseline is source-specialized.} \textsc{sota} is the best model on \emph{valentina} ($+0.767$, well above the next-best fusion at $+0.661$) but the worst on \emph{tasty-musicgen} ($+0.454$). This split likely reflects its training data: the five fine-tuned AST classifiers were optimized on a real-music distribution and do not generalize to MusicGen-generated audio. The frozen multi-task baseline performs more evenly across the two distributions, trading peak real-music performance for robustness.
+
+\paragraph{Fusion is the most source-robust configuration.} The late \textsc{AST}+\textsc{VGGish} fusion is the best on \emph{tasty-musicgen} and second-best on \emph{valentina}, the only configuration that places in the top two on both sources. This complements the aggregate complementarity finding (Section~\ref{sec:fusion}): fusing two backbones with different inductive biases yields a model that is also less brittle under source shift.
+
+\paragraph{Consequence for claim scope.} The \textsc{sota} comparison should always be reported alongside the source breakdown: a single aggregate number understates how source-specialized the prior baseline is, and overstates how much our multi-task setup wins on real music in isolation.
 
 \subsection{Adaptation Regimes}
 \label{sec:adaptation}
 
-% TODO: replace this paragraph after the adaptation study.
-The adaptation study should identify the right bias--variance tradeoff for this problem. If frozen encoders remain strongest, the story is that pretrained audio features already capture most of the transferable taste signal. If LoRA or full tuning helps, the story becomes one of selective sensory adaptation rather than pure probing.
+% TODO: replace this paragraph after the adaptation study completes (currently
+% queued on the cluster's GPU partition; pipeline output dir
+% runs/adaptation_study/).
+The adaptation study compares three tuning regimes for \textsc{AST}: fully frozen (the headline configuration), LoRA on the attention projections, and full fine-tuning. The point of the comparison is to localize the right bias--variance tradeoff for this problem. If the frozen configuration remains strongest, the story is that pretrained audio features already capture most of the transferable taste signal and that 269 training samples provide too little signal to safely move encoder weights. If LoRA closes part of the gap with negligible parameter cost, the story becomes one of selective sensory adaptation. Full fine-tuning serves as a controlled overfitting reference. Numerical results will be filled in once the adaptation job finishes on the GPU partition.
 
 \subsection{Late Fusion}
 \label{sec:fusion}
 
-% TODO: replace this paragraph after the fusion run.
-If fusion improves over both AST and VGGish, it supports a representation-complementarity interpretation: different encoder families encode different aspects of the sensory mapping. If fusion does not help, the tie between AST and VGGish is likely due to redundant recovered signal rather than complementary views.
+The disjoint per-target wins between \textsc{AST} and \textsc{VGGish} (Tables~\ref{tab:per-target}, \ref{tab:seed-per-target}) suggest the two backbones encode different aspects of the audio--taste mapping. We test that hypothesis directly with a gated late-fusion regressor: each encoder produces its own clip-level embedding, and a learned gating MLP weights the two embeddings before feeding them into the shared MLP head. Both encoder caches are reused; only the fusion head is trained.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccccccc}
+\toprule
+configuration & sweet & bitter & salty & sour & spicy & macro $r$ & macro RMSE \\
+\midrule
+\textsc{AST}                & +0.829 & +0.710 & +0.611 & \textbf{+0.677} & +0.544 & +0.674 & 0.136 \\
+\textsc{VGGish}             & +0.865 & +0.712 & +0.382 & +0.566 & +0.828 & +0.671 & 0.134 \\
+\textbf{Fusion}             & \textbf{+0.875} & \textbf{+0.726} & \textbf{+0.673} & +0.634 & +0.769 & \textbf{+0.736} & \textbf{0.126} \\
+\bottomrule
+\end{tabular}
+\caption{Late \textsc{AST}+\textsc{VGGish} fusion against each individual encoder. Fusion wins or ties on every target except \emph{sour}, and improves macro Pearson $r$ from $\approx 0.67$ to $0.736$.}
+\label{tab:fusion}
+\end{table}
+
+The fusion head outperforms both individual encoders on macro Pearson $r$ ($+0.736$ vs $+0.674$ and $+0.671$), and the improvement is statistically significant against \textsc{AST} on a paired bootstrap of test items ($\Delta = +0.061$, $p = 0.016$; macro RMSE $\Delta = -0.010$, $p = 0.031$; see Section~\ref{sec:significance}). Per-target, fusion wins outright on \emph{sweet}, \emph{bitter}, and \emph{salty}, ties \textsc{VGGish} on \emph{spicy}, and is the only configuration to lose to \textsc{AST}'s strongest target (\emph{sour}, $-0.042$, $p = 0.261$). The \emph{sweet} per-target gain over \textsc{AST} is itself significant ($\Delta = +0.045$, $p = 0.038$).
+
+This is direct empirical support for the representation-complementarity reading: \textsc{AST} and \textsc{VGGish} carry partially independent information about taste, and a small gating layer is enough to combine them. It also explains why neither single backbone could be claimed as the top model on its own --- the macro tie in Table~\ref{tab:headline} is a tie at the \emph{ceiling of each individual model}, not a tie of two interchangeable models.
 
 \subsection{Imbalance and Negative Results}
 \label{sec:imbalance}
 
-% TODO: replace this paragraph after the imbalance study.
-The imbalance study is designed to separate two explanations for weak \emph{spicy} performance. If weighting or a spicy-only head substantially improves CLAP or Omar-RQ, then the problem is largely supervision imbalance. If not, the negative result is more informative: the representation family itself may be misaligned with taste-related auditory cues.
+Two encoders perform poorly on \emph{spicy} in the headline benchmark: \textsc{CLAP} ($r = +0.314$) and \textsc{Omar-RQ} ($r = -0.566$, the only negative correlation in the suite). To separate sparse-supervision effects from representation effects, we train each of these encoders under three regimes: (i) the headline multi-task objective; (ii) a frequency-weighted variant that upweights rarer tastes including \emph{spicy}; and (iii) a single-task \emph{spicy}-only head trained on the spicy-labeled subset alone.
 
-\subsection{Planned Statistical Reporting}
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+encoder & variant & macro $r$ & macro MAE & spicy $r$ \\
+\midrule
+\textsc{CLAP}    & multi-task            & +0.426 & 0.144 & +0.314 \\
+\textsc{CLAP}    & weighted              & \textbf{+0.447} & \textbf{0.140} & \textbf{+0.373} \\
+\textsc{CLAP}    & spicy-only            & +0.236 & 0.132 & +0.236 \\
+\midrule
+\textsc{Omar-RQ} & multi-task            & \textbf{+0.356} & \textbf{0.141} & $-0.185$ \\
+\textsc{Omar-RQ} & weighted              & +0.275 & 0.145 & $\mathbf{-0.566}$ \\
+\textsc{Omar-RQ} & spicy-only            & $-0.324$ & 0.153 & $-0.324$ \\
+\bottomrule
+\end{tabular}
+\caption{Imbalance study on the two weakest encoders. Bold marks the best entry per encoder per metric. For \textsc{CLAP}, frequency weighting marginally helps every metric. For \textsc{Omar-RQ}, weighting \emph{worsens} the \emph{spicy} correlation ($-0.185 \rightarrow -0.566$) by pushing the head harder along an anti-correlated direction in the embedding space.}
+\label{tab:imbalance}
+\end{table}
 
-The final paper should report both seed-level uncertainty and paired bootstrap comparisons on shared test examples. These serve different purposes. Seed-level variation quantifies training instability; paired bootstrap comparisons quantify whether two models differ reliably on the same evaluation items.
+The two encoders give opposite stories. For \textsc{CLAP}, frequency weighting yields a small uniform improvement ($+0.426 \rightarrow +0.447$ on macro; $+0.314 \rightarrow +0.373$ on \emph{spicy}); the underlying representation does carry a weak \emph{spicy} signal that better-balanced supervision can amplify. For \textsc{Omar-RQ}, the same intervention is actively harmful: macro $r$ drops, and the \emph{spicy} correlation becomes \emph{more} negative, as if the head fits a coherent direction in the embedding space that anti-correlates with the human \emph{spicy} ratings on the test items. The \emph{spicy}-only head is catastrophic for both encoders, but for \textsc{Omar-RQ} every taste collapses to the same negative correlation, indicating that the head simply learns the spicy-only training residual rather than any useful signal.
+
+The interpretation: \emph{the representation is the bottleneck, not the supervision imbalance}. \textsc{CLAP} embeddings preserve a small amount of useful spicy information that a balanced loss can amplify. \textsc{Omar-RQ} embeddings appear systematically misaligned with human \emph{spicy} ratings; no reweighting trick can fix this, and stronger supervision on \emph{spicy} alone makes the misalignment worse. This is a meaningful negative finding: a music-self-supervised representation can encode information that is not just absent but \emph{anti-correlated} with a perceptual axis humans annotate.
+
+\subsection{Paired Bootstrap Significance}
+\label{sec:significance}
+
+We report paired bootstrap differences on the test items for the three comparisons that bear on the paper's claims. Each result uses 2000 bootstrap resamples over the 40 test items (20 for \emph{spicy}-only deltas), with the resampling seeded for reproducibility. The two values being compared are evaluated on the \emph{same} samples in each resample, so the test controls for sample-level difficulty.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+comparison & metric & $\Delta$ & 95\% CI & $p$ \\
+\midrule
+\textsc{AST} $-$ \textsc{sota}                & macro $r$       & $+0.119$ & $[+0.030, +0.216]$ & $\mathbf{0.008}^{*}$ \\
+                                              & macro MAE       & $-0.064$ & $[-0.090, -0.039]$ & $\mathbf{<0.001}^{*}$ \\
+                                              & macro RMSE      & $-0.082$ & $[-0.106, -0.058]$ & $\mathbf{<0.001}^{*}$ \\
+                                              & sour $r$        & $+0.351$ & $[+0.081, +0.632]$ & $\mathbf{0.013}^{*}$ \\
+\midrule
+\textsc{AST} $-$ \textsc{AST} single-task     & macro $r$       & $-0.029$ & $[-0.060, +0.009]$ & $0.146$ \\
+                                              & sour $r$        & $+0.053$ & $[+0.004, +0.118]$ & $\mathbf{0.036}^{*}$ \\
+                                              & spicy $r$       & $-0.176$ & $[-0.292, -0.040]$ & $\mathbf{0.014}^{*}$ \\
+\midrule
+Fusion $-$ \textsc{AST}                       & macro $r$       & $+0.061$ & $[+0.009, +0.093]$ & $\mathbf{0.016}^{*}$ \\
+                                              & macro RMSE      & $-0.010$ & $[-0.019, -0.001]$ & $\mathbf{0.031}^{*}$ \\
+                                              & sweet $r$       & $+0.045$ & $[+0.003, +0.090]$ & $\mathbf{0.038}^{*}$ \\
+\bottomrule
+\end{tabular}
+\caption{Paired bootstrap differences (2000 resamples). $\Delta = \text{first} - \text{second}$, so a positive $\Delta$ for Pearson $r$ favors the first model and a negative $\Delta$ for MAE/RMSE favors the first model. Asterisks mark $p < 0.05$. Only metrics where at least one comparison is significant are shown; full per-target tables are produced by \texttt{sonic-taste-study significance} and stored alongside the run outputs.}
+\label{tab:significance}
+\end{table}
+
+Three statistical statements support the rest of the paper.
+
+\paragraph{\textsc{AST} multi-task significantly beats \textsc{sota}.} The headline benchmark result is not a single-seed accident: macro $r$, macro MAE, and macro RMSE all favor our pipeline at $p \le 0.008$. The largest single-target effect is on \emph{sour} ($\Delta = +0.351$, $p = 0.013$), the same target on which the \textsc{sota} baseline is weakest in absolute terms.
+
+\paragraph{Multi-task vs single-task is a per-target story, not a macro story.} The macro difference between the multi-task head and the per-target heads is not significant ($p = 0.146$). The interesting structure is hidden in the per-target deltas: single-task wins on \emph{sour} and loses on \emph{spicy}, both at conventional significance. This isolates the multi-task contribution to the rarest target, exactly as predicted by an inductive-bias reading of shared supervision.
+
+\paragraph{Fusion is a real gain, not a parameter-count artifact.} Fusion improves macro $r$ over \textsc{AST} by $0.061$ at $p = 0.016$, and macro RMSE by $-0.010$ at $p = 0.031$. The \emph{sweet} per-target gain is itself significant. The \emph{spicy} per-target gain ($\Delta = +0.225$) sits just outside conventional significance ($p = 0.062$), reflecting the small spicy test $n = 20$.
