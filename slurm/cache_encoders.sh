@@ -4,7 +4,11 @@
 #SBATCH --time=02:00:00
 #SBATCH --mem=32G
 #SBATCH --cpus-per-task=8
-#SBATCH --gres=gpu:rtx:1
+# --gres=gpu:1 (no type) lets the scheduler dispatch to whichever of rtx/a40/l40s
+# frees up first. We exclude runner-[04-06] because those nodes ship a Quadro
+# P2000 (5 GB vRAM) — too small for CLAP/MERT/AST/HuBERT/PANNs.
+#SBATCH --gres=gpu:1
+#SBATCH --exclude=runner-[04-06]
 #SBATCH --array=0-8
 #SBATCH --output=slurm/logs/cache_%A_%a.out
 #SBATCH --error=slurm/logs/cache_%A_%a.err
