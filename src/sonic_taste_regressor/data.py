@@ -18,7 +18,8 @@ from typing import Any
 import numpy as np
 import torch
 import torchaudio
-from datasets import Audio, load_dataset
+from datasets import load_dataset
+from huggingface_hub import hf_hub_download
 from torch import Tensor
 from torch.utils.data import Dataset
 
@@ -66,9 +67,12 @@ class TasteDataset(Dataset[Sample]):
 
         ds = load_dataset(dataset_id, split="train", cache_dir=cache_dir)
         ds = ds.filter(lambda r: r["split"] == split)
-        # Decode audio at the encoder's SR so __getitem__ doesn't have to resample.
-        ds = ds.cast_column("audio_path", Audio(sampling_rate=target_sr, mono=True))
+        # Audio files live alongside the parquet in the same Hub repo. We avoid
+        # `cast_column(... Audio())` because datasets 4.x rejects the
+        # large_string -> Audio struct cast; instead we resolve+decode each
+        # file manually in __getitem__ via hf_hub_download + torchaudio.
         self._ds = ds
+        self._dataset_id = dataset_id
         self._target_sr = target_sr
         self._max_samples = int(max_seconds * target_sr) if max_seconds else None
 
@@ -82,7 +86,15 @@ class TasteDataset(Dataset[Sample]):
 
     def __getitem__(self, idx: int) -> Sample:
         row = self._ds[idx]
-        wav = torch.as_tensor(row["audio_path"]["array"], dtype=torch.float32)
+        local_path = hf_hub_download(
+            repo_id=self._dataset_id,
+            filename=row["audio_path"],
+            repo_type="dataset",
+        )
+        wav, sr = torchaudio.load(local_path)
+        if sr != self._target_sr:
+            wav = torchaudio.functional.resample(wav, sr, self._target_sr)
+        wav = wav.to(torch.float32)
         if wav.ndim == 2:
             wav = wav.mean(dim=0)
         if self._max_samples is not None and wav.shape[0] > self._max_samples:
