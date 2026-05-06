@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+import soundfile as sf
 import torch
 import torchaudio
 from datasets import load_dataset
@@ -91,12 +92,15 @@ class TasteDataset(Dataset[Sample]):
             filename=row["audio_path"],
             repo_type="dataset",
         )
-        wav, sr = torchaudio.load(local_path)
+        # soundfile uses bundled libsndfile and avoids torchaudio's torchcodec
+        # path, which would require FFmpeg shared libs that aren't on the
+        # cluster compute nodes. Returns (T,) for mono or (T, C) for stereo.
+        arr, sr = sf.read(local_path, dtype="float32", always_2d=False)
+        wav = torch.from_numpy(arr)
+        if wav.ndim == 2:
+            wav = wav.mean(dim=1)
         if sr != self._target_sr:
             wav = torchaudio.functional.resample(wav, sr, self._target_sr)
-        wav = wav.to(torch.float32)
-        if wav.ndim == 2:
-            wav = wav.mean(dim=0)
         if self._max_samples is not None and wav.shape[0] > self._max_samples:
             wav = wav[: self._max_samples]
 
