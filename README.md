@@ -26,6 +26,8 @@ audio (.wav)  -->  encoder  -->  embedding (D)  -->  MLP head  -->  sigmoid  -->
 | `ast`       | `MIT/ast-finetuned-audioset-10-10-0.4593`             | 16 000 |       768 |
 | `encodec`   | `facebook/encodec_24khz` (pre-quantization latent)    | 24 000 |       128 |
 | `vggish`    | Google VGGish (AudioSet, via `torchvggish`)           | 16 000 |       128 |
+| `hubert`    | `facebook/hubert-base-ls960` (speech SSL — control)   | 16 000 |       768 |
+| `panns`     | PANNs CNN14 (AudioSet, via `panns-inference`)         | 32 000 |     2 048 |
 | `omar-rq`   | `mtg-upf/omar-rq-multifeature-25hz-fsq` (layer 6)     | 16 000 |       768 |
 
 (Numbers are nominal — actual `embedding_dim` is read from the model at construction.)
@@ -56,7 +58,7 @@ uv run sonic-taste-eval --checkpoint runs/clap/best.pt --split test
 ## Running an ablation sweep
 
 ```bash
-for ENC in mfcc clap mert ast encodec vggish omar-rq; do
+for ENC in mfcc clap mert ast encodec vggish hubert panns omar-rq; do
     uv run sonic-taste-cache --encoder "$ENC"
     uv run sonic-taste-train --encoder "$ENC" --output-dir "runs/$ENC"
 done
@@ -80,7 +82,7 @@ After training the encoders and running the SOTA baseline, aggregate every `runs
 
 ```bash
 uv run sonic-taste-compare \
-    --order sota mfcc clap mert ast encodec vggish omar-rq \
+    --order sota mfcc clap mert ast encodec vggish hubert panns omar-rq \
     --output runs/comparison.md \
     --latex  runs/comparison.tex
 ```
@@ -90,12 +92,12 @@ This emits one Markdown and one LaTeX block per metric (Pearson r, MAE, RMSE) wi
 End-to-end:
 
 ```bash
-for ENC in mfcc clap mert ast encodec vggish omar-rq; do
+for ENC in mfcc clap mert ast encodec vggish hubert panns omar-rq; do
     uv run sonic-taste-cache --encoder "$ENC"
     uv run sonic-taste-train --encoder "$ENC" --output-dir "runs/$ENC"
 done
 uv run sonic-taste-sota --output-dir runs/sota
-uv run sonic-taste-compare --order sota mfcc clap mert ast encodec vggish omar-rq
+uv run sonic-taste-compare --order sota mfcc clap mert ast encodec vggish hubert panns omar-rq
 ```
 
 ## Adding a new encoder
@@ -151,5 +153,7 @@ src/sonic_taste_regressor/
     ├── ast_encoder.py
     ├── encodec.py
     ├── vggish.py
+    ├── hubert.py
+    ├── panns.py
     └── omar_rq.py
 ```
