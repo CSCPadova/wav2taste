@@ -25,16 +25,18 @@ from sonic_taste_regressor.encoders.registry import register
 log = logging.getLogger(__name__)
 
 PANNS_URL = "https://zenodo.org/record/3987831/files/Cnn14_mAP%3D0.431.pth?download=1"
-PANNS_CKPT = Path.home() / ".cache" / "panns" / "Cnn14_mAP=0.431.pth"
 
 
 def _ensure_weights() -> Path:
-    if PANNS_CKPT.exists() and PANNS_CKPT.stat().st_size > 3e8:
-        return PANNS_CKPT
-    PANNS_CKPT.parent.mkdir(parents=True, exist_ok=True)
-    log.info("downloading PANNs CNN14 weights to %s", PANNS_CKPT)
-    download_url_to_file(PANNS_URL, str(PANNS_CKPT), progress=False)
-    return PANNS_CKPT
+    # Park weights under torch.hub's dir so $TORCH_HOME redirects them — same
+    # mechanism torchvggish uses, lets the cluster point everything at NFS.
+    ckpt = Path(torch.hub.get_dir()) / "checkpoints" / "Cnn14_mAP=0.431.pth"
+    if ckpt.exists() and ckpt.stat().st_size > 3e8:
+        return ckpt
+    ckpt.parent.mkdir(parents=True, exist_ok=True)
+    log.info("downloading PANNs CNN14 weights to %s", ckpt)
+    download_url_to_file(PANNS_URL, str(ckpt), progress=False)
+    return ckpt
 
 
 @register("panns")
