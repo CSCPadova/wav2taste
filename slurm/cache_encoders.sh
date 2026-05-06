@@ -4,21 +4,34 @@
 #SBATCH --time=02:00:00
 #SBATCH --mem=32G
 #SBATCH --cpus-per-task=8
-# --gres=gpu:1 (no type) lets the scheduler dispatch to whichever of rtx/a40/l40s
-# frees up first. We exclude runner-[04-06] because those nodes ship a Quadro
-# P2000 (5 GB vRAM) — too small for CLAP/MERT/AST/HuBERT/PANNs.
-#SBATCH --gres=gpu:1
-#SBATCH --exclude=runner-[04-06]
+# Cluster requires a GPU type. Default below; the slurm/submit_cache.sh launcher
+# overrides this on the CLI when fanning out across rtx/a40/l40s.
+#SBATCH --gres=gpu:rtx:1
 #SBATCH --array=0-8
 #SBATCH --output=slurm/logs/cache_%A_%a.out
 #SBATCH --error=slurm/logs/cache_%A_%a.err
 set -euo pipefail
 
-# One job per encoder. mfcc gets a GPU it won't use — the waste is seconds.
 ENCODERS=(mfcc clap mert ast encodec vggish hubert panns omar-rq)
 ENCODER=${ENCODERS[$SLURM_ARRAY_TASK_ID]}
 
 NFS=/nfsd/voce/machine_learning/experiments/sonic-taste-regressor
+
+# Sibling-array lock: submit_cache.sh fans out to three arrays (one per GPU
+# type) so the scheduler picks whichever frees up first. The first task per
+# encoder to win the mkdir lock runs the cache; the others exit clean.
+# (cache.py also short-circuits on cache-exists, but the lock prevents a
+# 2-minute race window during the very first run.)
+LOCK_DIR="$NFS/cache/.locks"
+mkdir -p "$LOCK_DIR"
+LOCK="$LOCK_DIR/$ENCODER"
+if ! mkdir "$LOCK" 2>/dev/null; then
+    holder=$(cat "$LOCK/host" 2>/dev/null || echo "?")
+    echo "[$(date -Is)] $ENCODER already locked by job on $holder; exiting clean"
+    exit 0
+fi
+echo "$(hostname) jobid=${SLURM_JOB_ID} task=${SLURM_ARRAY_TASK_ID}" > "$LOCK/host"
+trap 'rm -rf "$LOCK"' EXIT
 
 # Redirect bulk caches to NFS but leave HF_HOME alone so the user's
 # `huggingface-cli login` token at ~/.cache/huggingface/token still authenticates
@@ -33,7 +46,7 @@ cd /home/spanio/jobs/sonic-taste-regressor
 
 uv sync --no-cache
 
-echo "[$(date -Is)] caching embeddings for encoder=$ENCODER on $(hostname)"
+echo "[$(date -Is)] caching encoder=$ENCODER on $(hostname)"
 nvidia-smi || true
 
 uv run sonic-taste-cache \
