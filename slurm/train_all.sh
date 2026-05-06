@@ -15,6 +15,11 @@ set -euo pipefail
 ENCODERS=(mfcc vggish clap mert ast encodec hubert panns omar-rq)
 ENCODER=${ENCODERS[$SLURM_ARRAY_TASK_ID]}
 
+# Optional positional override for epoch budget. Default mirrors train.py's
+# default; bump it for encoders that were still improving when the budget
+# ran out (early-stopping caps the actual run length anyway).
+EPOCHS=${1:-50}
+
 NFS=/nfsd/voce/machine_learning/experiments/sonic-taste-regressor
 
 # Lock prevents two array tasks (e.g. accidental double-submit) from racing
@@ -47,6 +52,7 @@ uv run sonic-taste-train \
     --encoder "$ENCODER" \
     --cache-root "$NFS/cache" \
     --output-dir "$NFS/runs/$ENCODER" \
+    --epochs "$EPOCHS" \
     --device cpu
 
 echo "[$(date -Is)] done $ENCODER"
