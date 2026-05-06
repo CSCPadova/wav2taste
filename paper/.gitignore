@@ -1,0 +1,11 @@
+*.aux
+*.pdf
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.nav
