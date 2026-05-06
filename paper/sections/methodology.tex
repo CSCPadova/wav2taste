@@ -1,0 +1,42 @@
+\section{Methodology}
+
+\subsection{Task Definition}
+
+Given an audio clip $x$, the goal is to predict a five-dimensional taste vector
+\[
+\hat{y} = (\hat{y}_{\text{sweet}}, \hat{y}_{\text{bitter}}, \hat{y}_{\text{salty}}, \hat{y}_{\text{sour}}, \hat{y}_{\text{spicy}}) \in [0, 1]^5.
+\]
+Targets are partially observed. Let $m \in \{0,1\}^5$ denote the observation mask for a sample. Training minimizes masked regression loss only over observed cells.
+
+\subsection{Base Model}
+
+The base model follows a simple transfer-learning structure:
+\[
+x \rightarrow f_{\theta}(x) \rightarrow h_{\phi}(f_{\theta}(x)) \rightarrow \hat{y},
+\]
+where $f_{\theta}$ is a pretrained audio encoder and $h_{\phi}$ is a small MLP regressor with sigmoid-bounded outputs. This design is intentionally simple. The paper is not trying to hide modeling choices behind a large end-to-end stack; it is trying to isolate which encoder families and transfer regimes actually matter.
+
+The default benchmark uses frozen encoders plus cached clip embeddings. This makes ablations fast and keeps the main comparison focused on representational transfer rather than optimization instability.
+
+\subsection{Training Objectives}
+
+The primary objective is masked mean squared error:
+\[
+\mathcal{L}_{\text{masked-MSE}} = \frac{\sum_{i=1}^{N}\sum_{c=1}^{5} m_{ic}(\hat{y}_{ic} - y_{ic})^2}{\sum_{i=1}^{N}\sum_{c=1}^{5} m_{ic}}.
+\]
+For sparse-target analysis, we also evaluate inverse-frequency target weighting so that rare dimensions such as \emph{spicy} do not get dominated by dense dimensions such as \emph{sweet}.
+
+\subsection{Study Extensions}
+
+The paper extends the frozen multi-task benchmark with six additional experiments that each answer a different scientific question.
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Seed sweeps:} are the apparent model rankings stable, or are they artifacts of small-data variance?
+    \item \textbf{Single-task versus multi-task:} is the gain due to better representations or to shared supervision across taste dimensions?
+    \item \textbf{Source-aware evaluation:} do models generalize similarly to real music and generated music, or is performance source-specific?
+    \item \textbf{Adaptation regimes:} when should the encoder stay frozen, when should it be adapted with LoRA, and when does full fine-tuning help?
+    \item \textbf{Late fusion:} can complementary encoders recover different taste dimensions better than any individual backbone?
+    \item \textbf{Imbalance analysis:} are failures on \emph{spicy} caused by sparse supervision or by encoder mismatch?
+\end{enumerate}
+
+These extensions are implemented as explicit repository commands rather than one-off scripts, so the study can be re-run and extended as the paper evolves.

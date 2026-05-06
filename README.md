@@ -100,6 +100,45 @@ uv run sonic-taste-sota --output-dir runs/sota
 uv run sonic-taste-compare --order sota mfcc clap mert ast encodec vggish hubert panns omar-rq
 ```
 
+## Paper-strengthening studies
+
+The base encoder table is only the first step. The repository also ships a
+study CLI for the follow-up analyses needed for a stronger paper narrative.
+
+```bash
+# Stability: repeated seeds for one encoder / training regime.
+uv run sonic-taste-study seed-sweep --encoder ast --output-dir runs/ast_seed_sweep
+
+# Isolate the benefit of multi-task learning.
+uv run sonic-taste-study single-task --encoder ast --output-dir runs/ast_single_task
+
+# Compare frozen, LoRA, and full tuning.
+uv run sonic-taste-study adaptation --encoders ast --output-dir runs/adaptation_study
+
+# Fuse complementary encoders on cached embeddings.
+uv run sonic-taste-study fusion --encoders ast vggish --output-dir runs/fusion_ast_vggish
+
+# Probe sparse-target failure modes.
+uv run sonic-taste-study imbalance --encoders clap omar-rq --output-dir runs/imbalance_study
+```
+
+To analyze source shift or run paired significance tests, first export raw
+predictions from any checkpoint or from the SOTA baseline:
+
+```bash
+uv run sonic-taste-eval --checkpoint runs/ast/best.pt --save-predictions runs/ast/test_predictions.npz
+uv run sonic-taste-sota --save-predictions runs/sota/test_predictions.npz
+
+uv run sonic-taste-study source-eval \
+    --predictions runs/ast/test_predictions.npz runs/sota/test_predictions.npz \
+    --output-dir runs/source_eval
+
+uv run sonic-taste-study significance \
+    --first runs/ast/test_predictions.npz \
+    --second runs/sota/test_predictions.npz \
+    --output-dir runs/significance_ast_vs_sota
+```
+
 ## Adding a new encoder
 
 1. Create `src/sonic_taste_regressor/encoders/myenc.py`:

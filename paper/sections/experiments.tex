@@ -1,0 +1,68 @@
+\section{Experiments}
+
+\subsection{Dataset and Split Structure}
+
+The experiments use the normalized sonic seasoning dataset with predefined train, validation, and test splits. The split structure is meaningful for evaluation and should not be ignored. Training uses \texttt{brayan} and \texttt{tasty-musicgen}, validation mixes \texttt{brayan} and \texttt{tasty-musicgen}, and test consists of \texttt{valentina} plus held-out \texttt{tasty-musicgen}. This enables a direct analysis of domain shift between generated and real audio sources.
+
+The five target dimensions are \emph{sweet}, \emph{bitter}, \emph{salty}, \emph{sour}, and \emph{spicy}. Label coverage is uneven, with \emph{spicy} much sparser than the other tastes. This makes per-target reporting mandatory.
+
+\subsection{Base Metrics}
+
+We report Pearson correlation, mean absolute error, and root mean squared error per target and as a macro-average across targets. The macro-average is useful for compact comparison, but the paper never replaces the per-target table with a single scalar.
+
+\subsection{Baseline Encoder Sweep}
+
+The starting point is the frozen-encoder ablation already summarized in the repository. It compares nine pretrained or hand-crafted encoders against a previous state-of-the-art baseline composed of five separately fine-tuned AST regressors.
+
+If the comparison table has been regenerated, it can be inserted directly:
+
+\begin{table}[t]
+    \centering
+    \caption{Primary encoder comparison. Replace the placeholder with the generated table when available.}
+    \IfFileExists{../runs/comparison.tex}{\input{../runs/comparison.tex}}{\begin{tabular}{lrrr}
+    \toprule
+    method & Pearson $r$ & MAE & RMSE \\
+    \midrule
+    Placeholder & -- & -- & -- \\
+    \bottomrule
+    \end{tabular}}
+\end{table}
+
+\subsection{Additional Studies}
+
+The following study commands are implemented in the repository.
+
+\paragraph{Seed stability.}
+\texttt{uv run sonic-taste-study seed-sweep --encoder ast --output-dir runs/ast\_seed\_sweep}
+
+\paragraph{Single-task versus multi-task.}
+\texttt{uv run sonic-taste-study single-task --encoder ast --output-dir runs/ast\_single\_task}
+
+\paragraph{Source-aware evaluation.}
+First export predictions from checkpoints or baselines, then run:
+\texttt{uv run sonic-taste-study source-eval --predictions ... --output-dir runs/source\_eval}
+
+\paragraph{Adaptation regimes.}
+\texttt{uv run sonic-taste-study adaptation --encoders ast --output-dir runs/adaptation\_study}
+
+\paragraph{Late fusion.}
+\texttt{uv run sonic-taste-study fusion --encoders ast vggish --output-dir runs/fusion\_ast\_vggish}
+
+\paragraph{Imbalance and failure analysis.}
+\texttt{uv run sonic-taste-study imbalance --encoders clap omar-rq --output-dir runs/imbalance\_study}
+
+\paragraph{Paired bootstrap comparison.}
+\texttt{uv run sonic-taste-study significance --first modelA.npz --second modelB.npz --output-dir runs/significance}
+
+\subsection{Experimental Claims}
+
+The experimental design is built to support six claims.
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item A single multi-task model can outperform a previous five-model baseline.
+    \item The gain is stable across random seeds.
+    \item Multi-task sharing is itself beneficial under partially observed supervision.
+    \item Source shift matters, and aggregate test performance hides that effect.
+    \item Frozen, LoRA, and full tuning behave differently in the low-data regime.
+    \item Poor performance on sparse or mismatched targets can be separated into imbalance effects and representation effects.
+\end{enumerate}

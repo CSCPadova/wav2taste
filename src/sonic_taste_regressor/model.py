@@ -16,6 +16,7 @@ class TasteRegressor(nn.Module):
         encoder: any :class:`AudioEncoder`.
         hidden: width of the hidden MLP layer.
         dropout: dropout on the hidden layer.
+        n_outputs: number of regression targets predicted by the head.
         freeze_encoder: if True, encoder parameters do not receive gradients.
             This is the default and the right choice for ablations: we vary
             the encoder, not its training dynamics. Set False for full
@@ -27,6 +28,7 @@ class TasteRegressor(nn.Module):
         encoder: AudioEncoder,
         hidden: int = 256,
         dropout: float = 0.2,
+        n_outputs: int = len(TARGETS),
         freeze_encoder: bool = True,
     ) -> None:
         super().__init__()
@@ -39,7 +41,7 @@ class TasteRegressor(nn.Module):
             nn.Linear(encoder.embedding_dim, hidden),
             nn.GELU(),
             nn.Dropout(dropout),
-            nn.Linear(hidden, len(TARGETS)),
+            nn.Linear(hidden, n_outputs),
         )
 
     def encode(self, waveform: Tensor) -> Tensor:

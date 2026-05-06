@@ -1,0 +1,19 @@
+\section{Related Work}
+
+\paragraph{Crossmodal correspondences and sensory perception.}
+Taste--sound and flavor--audition correspondences have been studied in psychology, neuroscience, and sensory design. The core result from this literature is that listeners do not treat auditory features as semantically isolated; instead, timbre, pitch, roughness, tempo, and harmonic structure can bias associations with sweetness, bitterness, and other taste dimensions. This paper treats those findings not as a curiosity but as a supervision source for machine learning.
+
+% TODO: add citations for the key psychology and neuroscience papers on sound-taste correspondences.
+
+\paragraph{Audio representation learning.}
+Modern pretrained audio encoders range from AudioSet-style supervised models to self-supervised and multimodal architectures. The benchmark used in this repository spans hand-crafted DSP features, music encoders, speech-domain encoders, and multimodal audio-text encoders. That diversity is useful because the task is not standard music tagging: it is a perceptual transfer task with strong low-level and semantic components.
+
+% TODO: add citations for AST, CLAP, MERT, HuBERT, PANNs, VGGish, EnCodec, and Omar-RQ.
+
+\paragraph{Low-resource adaptation and parameter-efficient tuning.}
+This work also relates to the literature on linear probing, frozen-backbone transfer, full fine-tuning, and parameter-efficient adaptation. In small-data settings, the interesting question is often not whether full fine-tuning can eventually win, but whether freezing or lightweight adaptation gives a better bias--variance tradeoff.
+
+% TODO: add citations for LoRA and parameter-efficient transfer in audio or multimodal encoders.
+
+\paragraph{Multimodal learning beyond vision and language.}
+Current multimodal systems heavily privilege image--text and audio--text training pairs. Chemical senses are rarely represented, and taste-related supervision is almost never part of the modeling objective. The present study therefore contributes both a task and an evaluation framework for a sensory modality that remains underexplored in contemporary representation learning.

@@ -21,9 +21,10 @@ import torch
 from torch.utils.data import DataLoader
 from transformers import ASTForAudioClassification, AutoFeatureExtractor
 
+from sonic_taste_regressor.analysis import PredictionBundle, save_prediction_bundle
 from sonic_taste_regressor.constants import DATASET_ID, TARGETS
 from sonic_taste_regressor.data import TasteDataset, collate
-from sonic_taste_regressor.metrics import format_table, per_column_metrics
+from sonic_taste_regressor.metrics import format_table, macro_metrics, per_column_metrics
 
 log = logging.getLogger(__name__)
 
@@ -112,6 +113,8 @@ def main() -> None:
     p.add_argument("--output-dir", type=Path, default=Path("runs/sota"))
     p.add_argument("--dataset-id", default=DATASET_ID)
     p.add_argument("--device", default=None)
+    p.add_argument("--label", default="sota", help="optional label stored in exported predictions")
+    p.add_argument("--save-predictions", type=Path, default=None, help="optional .npz path for raw predictions")
     args = p.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -127,10 +130,13 @@ def main() -> None:
 
     print()
     print(f"SOTA per-taste AST regressors — split={args.split}")
-    print(format_table(result["metrics"]))
+    print(format_table(result["metrics"], TARGETS))
+
+    macro = macro_metrics(result["metrics"])
 
     summary = {
         "kind": "sota_ast_per_taste",
+        "target_names": list(TARGETS),
         "config": {
             "split": args.split,
             "max_seconds": args.max_seconds,
@@ -138,11 +144,26 @@ def main() -> None:
             "dataset_id": args.dataset_id,
             "repos": result["repos"],
         },
+        f"{args.split}_macro_metrics": macro,
         f"{args.split}_metrics": result["metrics"],
     }
     out = args.output_dir / "summary.json"
     out.write_text(json.dumps(summary, indent=2, default=str))
     log.info("wrote %s", out)
+
+    if args.save_predictions is not None:
+        bundle = PredictionBundle(
+            ids=result["ids"],
+            target_names=TARGETS,
+            predictions=result["predictions"],
+            targets=result["targets"],
+            masks=result["masks"],
+            split=args.split,
+            dataset_id=args.dataset_id,
+            label=args.label,
+        )
+        save_prediction_bundle(args.save_predictions, bundle)
+        log.info("wrote %s", args.save_predictions)
 
 
 if __name__ == "__main__":

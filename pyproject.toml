@@ -14,6 +14,7 @@ dependencies = [
     "numpy>=2.4.4",
     "omar-rq>=0.2.1",
     "pandas>=3.0.2",
+    "peft>=0.14,<1",
     "panns-inference>=0.1.1",
     "scikit-learn>=1.8.0",
     "soundfile>=0.13.1",
@@ -30,6 +31,7 @@ sonic-taste-eval = "sonic_taste_regressor.eval:main"
 sonic-taste-cache = "sonic_taste_regressor.cache:main"
 sonic-taste-sota = "sonic_taste_regressor.sota:main"
 sonic-taste-compare = "sonic_taste_regressor.compare:main"
+sonic-taste-study = "sonic_taste_regressor.study:main"
 
 [build-system]
 requires = ["uv_build>=0.9.5,<0.10.0"]

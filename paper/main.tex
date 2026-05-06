@@ -1,0 +1,31 @@
+\documentclass[11pt]{article}
+
+% Replace `article` with the NeurIPS template when that style file is added.
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\title{Learning Taste from Audio: Transfer, Robustness, and Domain Shift in Sonic Taste Regression}
+\author{Matteo Spanio}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Humans reliably associate sound with chemical-sense concepts such as sweetness, bitterness, sourness, saltiness, and spiciness, yet contemporary multimodal learning pipelines rarely model these dimensions explicitly. This paper studies taste regression from audio as a low-resource, human-centered transfer problem: given a normalized dataset of audio clips with perceptual taste annotations, which pretrained audio representations and training strategies best transfer human sensory knowledge into machine learning systems? Starting from a frozen-encoder benchmark that already improves over a prior five-head AST baseline, we extend the study along six axes that matter for a NeurIPS-quality empirical paper: seed stability, multi-task versus single-task learning, source-aware generalization, adaptation strategy, encoder fusion, and sparse-target failure analysis. The resulting benchmark is designed to answer not only whether taste can be predicted from audio, but also which representations transfer, when multi-task sharing helps, and how robust the signal remains under distribution shift.
+\end{abstract}
+
+\input{sections/introduction}
+\input{sections/related_work}
+\input{sections/methodology}
+\input{sections/experiments}
+\input{sections/results}
+\input{sections/conclusion}
+
+\end{document}

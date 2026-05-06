@@ -1,0 +1,48 @@
+\section{Results}
+
+\subsection{Current Benchmark Result}
+
+The current frozen-encoder benchmark already supports one clear result: a single multi-task head on top of a frozen encoder outperforms the prior five-head AST baseline on all aggregate metrics. The strongest encoders are AST and VGGish, which are essentially tied on the macro-average while winning on different taste dimensions. This is important because it suggests representation complementarity rather than a single universally dominant backbone.
+
+This observation directly motivates the additional studies.
+
+\begin{itemize}[leftmargin=1.5em]
+    \item The AST--VGGish tie motivates the seed-stability study and the late-fusion experiment.
+    \item The fact that the new model class beats a five-head baseline motivates the single-task versus multi-task comparison.
+    \item The small \emph{spicy} sample count and the negative Omar-RQ correlation motivate the imbalance and failure-analysis study.
+    \item The source composition of the test set motivates source-aware analysis instead of relying only on aggregate metrics.
+\end{itemize}
+
+\subsection{Seed Stability}
+
+% TODO: replace this paragraph after running the seed sweep.
+The seed-sweep study should report mean performance, variance, and confidence intervals for the top candidate encoders. This section should answer whether AST and VGGish remain tied after repeated runs, whether the superiority over the previous baseline is statistically stable, and which targets are most sensitive to random initialization.
+
+\subsection{Single-Task Versus Multi-Task}
+
+% TODO: replace this paragraph after running the single-task study.
+This section should test the central modeling claim of the paper: under sparse and partially observed supervision, shared learning across taste dimensions is not merely a parameter-saving trick but a useful inductive bias. A strong result here would show that the multi-task model particularly helps low-coverage targets or targets with strong cross-correlation structure.
+
+\subsection{Source-Aware Evaluation}
+
+% TODO: replace this paragraph after exporting predictions and running source-aware analysis.
+This section should separate performance on real music and generated music. If a model performs well on one source but poorly on another, the correct claim is not general sonic taste understanding but source-conditional transfer. This analysis is essential because the test set deliberately includes both kinds of audio.
+
+\subsection{Adaptation Regimes}
+
+% TODO: replace this paragraph after the adaptation study.
+The adaptation study should identify the right bias--variance tradeoff for this problem. If frozen encoders remain strongest, the story is that pretrained audio features already capture most of the transferable taste signal. If LoRA or full tuning helps, the story becomes one of selective sensory adaptation rather than pure probing.
+
+\subsection{Late Fusion}
+
+% TODO: replace this paragraph after the fusion run.
+If fusion improves over both AST and VGGish, it supports a representation-complementarity interpretation: different encoder families encode different aspects of the sensory mapping. If fusion does not help, the tie between AST and VGGish is likely due to redundant recovered signal rather than complementary views.
+
+\subsection{Imbalance and Negative Results}
+
+% TODO: replace this paragraph after the imbalance study.
+The imbalance study is designed to separate two explanations for weak \emph{spicy} performance. If weighting or a spicy-only head substantially improves CLAP or Omar-RQ, then the problem is largely supervision imbalance. If not, the negative result is more informative: the representation family itself may be misaligned with taste-related auditory cues.
+
+\subsection{Planned Statistical Reporting}
+
+The final paper should report both seed-level uncertainty and paired bootstrap comparisons on shared test examples. These serve different purposes. Seed-level variation quantifies training instability; paired bootstrap comparisons quantify whether two models differ reliably on the same evaluation items.

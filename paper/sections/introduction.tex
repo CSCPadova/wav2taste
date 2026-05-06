@@ -1,0 +1,17 @@
+\section{Introduction}
+
+Most multimodal learning work focuses on vision, language, and sometimes audio, while chemical senses remain largely absent from learned representations and benchmark design. This omission is scientifically limiting: a large body of psychology and neuroscience argues that humans form systematic crossmodal correspondences between audition and taste-related percepts. If these correspondences are stable enough to annotate in small human studies, they should also be measurable enough to transfer into machine learning models.
+
+This paper studies that transfer problem directly. We ask whether an audio model can predict five taste intensities from a single audio clip: \emph{sweet}, \emph{bitter}, \emph{salty}, \emph{sour}, and \emph{spicy}. The immediate applied motivation is scalable annotation. Human perceptual labeling is expensive and slow, but if a model can reliably approximate taste judgments from audio, it becomes possible to extend sensory annotations to larger music and sound collections.
+
+The current benchmark already shows that this is plausible. A single frozen encoder plus multi-task head outperforms a prior state-of-the-art baseline made of five separately fine-tuned AST regressors. That result is encouraging, but not yet enough for a strong paper. A convincing NeurIPS narrative needs to show more than a better table entry. It needs to explain \emph{why} the gain appears, \emph{whether} it is stable, \emph{how} it behaves under domain shift, and \emph{which} transfer strategies are genuinely responsible for performance.
+
+We therefore position the paper around three linked narratives.
+
+First, this is a \textbf{sensory-gap benchmark paper}. It argues that taste is a missing but tractable axis for multimodal audio understanding.
+
+Second, this is a \textbf{low-resource transfer paper}. The main technical question is not how to train the largest model possible, but which pretrained audio representations and adaptation strategies best transfer sparse human-centered sensory labels.
+
+Third, this is a \textbf{robustness and failure-analysis paper}. The dataset combines real and generated audio sources, includes partially observed labels, and is highly imbalanced on \emph{spicy}. Those constraints let us study transfer, domain shift, and negative results in a controlled way.
+
+The contribution of the paper is therefore not a single model claim. It is a systematic study of sonic taste regression that turns a promising benchmark result into a broader empirical account of representation quality, shared-task learning, and distribution-sensitive generalization.
