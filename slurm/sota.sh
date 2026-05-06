@@ -27,6 +27,8 @@ echo "[$(date -Is)] running sota baseline on $(hostname) (CPU)"
 
 uv run sonic-taste-sota \
     --output-dir "$NFS/runs/sota" \
+    --save-predictions "$NFS/runs/sota/test_predictions.npz" \
+    --label sota \
     --device cpu
 
 echo "[$(date -Is)] done sota"

@@ -37,6 +37,7 @@ from sonic_taste_regressor.train import (
     cached_collate,
     dataset_masks,
     infer_tune_mode,
+    set_seed,
     target_indices,
     train_one_run,
 )
@@ -459,6 +460,7 @@ class GatedFusionRegressor(nn.Module):
 def run_fusion(args: argparse.Namespace) -> None:
     out = args.output_dir or Path("runs") / ("fusion_" + "_".join(args.encoders))
     out.mkdir(parents=True, exist_ok=True)
+    set_seed(args.seed)
     for encoder in args.encoders:
         if not cache_exists(args.cache_root, encoder):
             log.info("cache missing for %s; building it", encoder)
@@ -723,6 +725,7 @@ def build_parser() -> argparse.ArgumentParser:
     fusion.add_argument("--dataset-id", default=DATASET_ID)
     fusion.add_argument("--device", default=None)
     fusion.add_argument("--early-stop-patience", type=int, default=10)
+    fusion.add_argument("--seed", type=int, default=42)
     fusion.add_argument("--output-dir", type=Path, default=None)
     fusion.set_defaults(func=run_fusion)
 
