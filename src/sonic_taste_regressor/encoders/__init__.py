@@ -37,6 +37,8 @@ _try_import("sonic_taste_regressor.encoders.mfcc")
 _try_import("sonic_taste_regressor.encoders.clap")
 _try_import("sonic_taste_regressor.encoders.mert")
 _try_import("sonic_taste_regressor.encoders.ast_encoder")
+_try_import("sonic_taste_regressor.encoders.encodec")
+_try_import("sonic_taste_regressor.encoders.vggish")
 _try_import("sonic_taste_regressor.encoders.omar_rq")
 
 __all__ = ["AudioEncoder", "ENCODERS", "build_encoder", "list_encoders", "register"]

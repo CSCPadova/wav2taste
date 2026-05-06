@@ -18,12 +18,14 @@ audio (.wav)  -->  encoder  -->  embedding (D)  -->  MLP head  -->  sigmoid  -->
 
 ## Encoders shipped in the registry
 
-| name        | model                                                | SR     | embedding |
-|-------------|------------------------------------------------------|-------:|----------:|
+| name        | model                                                 | SR     | embedding |
+|-------------|-------------------------------------------------------|-------:|----------:|
 | `mfcc`      | hand-crafted MFCC mean+std (no pretraining; baseline) | 22 050 |        80 |
 | `clap`      | `laion/clap-htsat-unfused`                            | 48 000 |       768 |
 | `mert`      | `m-a-p/MERT-v1-95M`                                   | 24 000 |       768 |
 | `ast`       | `MIT/ast-finetuned-audioset-10-10-0.4593`             | 16 000 |       768 |
+| `encodec`   | `facebook/encodec_24khz` (pre-quantization latent)    | 24 000 |       128 |
+| `vggish`    | Google VGGish (AudioSet, via `torchvggish`)           | 16 000 |       128 |
 | `omar-rq`   | `mtg-upf/omar-rq-multifeature-25hz-fsq` (layer 6)     | 16 000 |       768 |
 
 (Numbers are nominal — actual `embedding_dim` is read from the model at construction.)
@@ -54,7 +56,7 @@ uv run sonic-taste-eval --checkpoint runs/clap/best.pt --split test
 ## Running an ablation sweep
 
 ```bash
-for ENC in mfcc clap mert ast omar-rq; do
+for ENC in mfcc clap mert ast encodec vggish omar-rq; do
     uv run sonic-taste-cache --encoder "$ENC"
     uv run sonic-taste-train --encoder "$ENC" --output-dir "runs/$ENC"
 done
@@ -78,7 +80,7 @@ After training the encoders and running the SOTA baseline, aggregate every `runs
 
 ```bash
 uv run sonic-taste-compare \
-    --order sota mfcc clap mert ast omar-rq \
+    --order sota mfcc clap mert ast encodec vggish omar-rq \
     --output runs/comparison.md \
     --latex  runs/comparison.tex
 ```
@@ -88,12 +90,12 @@ This emits one Markdown and one LaTeX block per metric (Pearson r, MAE, RMSE) wi
 End-to-end:
 
 ```bash
-for ENC in mfcc clap mert ast omar-rq; do
+for ENC in mfcc clap mert ast encodec vggish omar-rq; do
     uv run sonic-taste-cache --encoder "$ENC"
     uv run sonic-taste-train --encoder "$ENC" --output-dir "runs/$ENC"
 done
 uv run sonic-taste-sota --output-dir runs/sota
-uv run sonic-taste-compare --order sota mfcc clap mert ast omar-rq
+uv run sonic-taste-compare --order sota mfcc clap mert ast encodec vggish omar-rq
 ```
 
 ## Adding a new encoder
@@ -147,5 +149,7 @@ src/sonic_taste_regressor/
     ├── clap.py
     ├── mert.py
     ├── ast_encoder.py
+    ├── encodec.py
+    ├── vggish.py
     └── omar_rq.py
 ```
