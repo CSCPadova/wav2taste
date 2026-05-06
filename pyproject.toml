@@ -1,0 +1,34 @@
+[project]
+name = "sonic-taste-regressor"
+version = "0.1.0"
+description = "Modular audio-encoder ablation suite for predicting sweet/bitter/salty/sour/spicy ratings from sound."
+readme = "README.md"
+authors = [
+    { name = "matteospanio", email = "spanio@dei.unipd.it" }
+]
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "datasets[audio]>=4.8.5",
+    "huggingface-hub>=0.26,<1",
+    "librosa>=0.11.0",
+    "numpy>=2.4.4",
+    "omar-rq>=0.2.1",
+    "pandas>=3.0.2",
+    "scikit-learn>=1.8.0",
+    "soundfile>=0.13.1",
+    "torch>=2.11.0",
+    "torchaudio>=2.11.0",
+    "tqdm>=4.67.3",
+    "transformers>=4.50,<5",
+]
+
+[project.scripts]
+sonic-taste-train = "sonic_taste_regressor.train:main"
+sonic-taste-eval = "sonic_taste_regressor.eval:main"
+sonic-taste-cache = "sonic_taste_regressor.cache:main"
+sonic-taste-sota = "sonic_taste_regressor.sota:main"
+sonic-taste-compare = "sonic_taste_regressor.compare:main"
+
+[build-system]
+requires = ["uv_build>=0.9.5,<0.10.0"]
+build-backend = "uv_build"
