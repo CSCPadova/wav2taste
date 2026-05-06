@@ -7,12 +7,13 @@
 # Cluster requires a GPU type. Default below; the slurm/submit_cache.sh launcher
 # overrides this on the CLI when fanning out across rtx/a40/l40s.
 #SBATCH --gres=gpu:rtx:1
-#SBATCH --array=0-8
+#SBATCH --array=0-6
 #SBATCH --output=slurm/logs/cache_%A_%a.out
 #SBATCH --error=slurm/logs/cache_%A_%a.err
 set -euo pipefail
 
-ENCODERS=(mfcc clap mert ast encodec vggish hubert panns omar-rq)
+# GPU-bound encoders only. mfcc and vggish run CPU-only via slurm/cache_cpu.sh.
+ENCODERS=(clap mert ast encodec hubert panns omar-rq)
 ENCODER=${ENCODERS[$SLURM_ARRAY_TASK_ID]}
 
 NFS=/nfsd/voce/machine_learning/experiments/sonic-taste-regressor
