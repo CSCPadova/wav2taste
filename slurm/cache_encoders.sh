@@ -53,6 +53,6 @@ uv run sonic-taste-cache \
     --encoder "$ENCODER" \
     --cache-root "$NFS/cache" \
     --batch-size 4 \
-    --max-seconds 10.0
+    --max-seconds 15.0
 
 echo "[$(date -Is)] done $ENCODER"

@@ -53,7 +53,7 @@ class TrainConfig:
     use_cache: bool = True
     freeze_encoder: bool = True
     balance_targets: bool = False
-    max_seconds: float = 10.0
+    max_seconds: float = 15.0
     output_dir: Path = Path("runs")
     cache_root: Path = DEFAULT_CACHE_ROOT
     dataset_id: str = DATASET_ID
@@ -299,7 +299,7 @@ def main() -> None:
     p.add_argument("--no-cache", dest="use_cache", action="store_false")
     p.add_argument("--no-freeze", dest="freeze_encoder", action="store_false")
     p.add_argument("--balance-targets", action="store_true")
-    p.add_argument("--max-seconds", type=float, default=10.0)
+    p.add_argument("--max-seconds", type=float, default=15.0)
     p.add_argument("--output-dir", type=Path, default=None)
     p.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)
     p.add_argument("--dataset-id", default=DATASET_ID)

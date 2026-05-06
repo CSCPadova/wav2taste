@@ -57,7 +57,7 @@ def build_cache(
     root: Path = DEFAULT_CACHE_ROOT,
     batch_size: int = 4,
     device: str | None = None,
-    max_seconds: float | None = 10.0,
+    max_seconds: float | None = 15.0,
     dataset_id: str = DATASET_ID,
     encoder_kwargs: dict[str, Any] | None = None,
 ) -> None:
@@ -133,7 +133,7 @@ def main() -> None:
     p.add_argument("--encoder", required=True, choices=list_encoders())
     p.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)
     p.add_argument("--batch-size", type=int, default=4)
-    p.add_argument("--max-seconds", type=float, default=10.0)
+    p.add_argument("--max-seconds", type=float, default=15.0)
     p.add_argument("--device", default=None)
     p.add_argument("--dataset-id", default=DATASET_ID)
     p.add_argument("--force", action="store_true", help="rebuild even if cache exists")
