@@ -4,24 +4,26 @@
 #SBATCH --time=08:00:00
 #SBATCH --mem=16G
 #SBATCH --cpus-per-task=8
-#SBATCH --array=0-1
-#SBATCH --output=slurm/logs/imbalance_%A_%a.out
-#SBATCH --error=slurm/logs/imbalance_%A_%a.err
+#SBATCH --output=slurm/logs/imbalance_%j.out
+#SBATCH --error=slurm/logs/imbalance_%j.err
 set -euo pipefail
 
-ENCODERS=(clap omar-rq)
-ENCODER=${ENCODERS[$SLURM_ARRAY_TASK_ID]}
+# Run both encoders in a single job: `sonic-taste-study imbalance` already
+# loops over --encoders internally and writes per-(encoder, variant) subdirs
+# plus one combined summary.json. Splitting it across an sbatch array meant
+# the two array tasks raced on the same summary.json and the second writer
+# clobbered the first. Single job, ~42s on CPU for 2 encoders.
 NFS=/nfsd/voce/machine_learning/experiments/sonic-taste-regressor
 
 LOCK_DIR="$NFS/runs/.locks"
 mkdir -p "$LOCK_DIR"
-LOCK="$LOCK_DIR/imbalance-$ENCODER"
+LOCK="$LOCK_DIR/imbalance"
 if ! mkdir "$LOCK" 2>/dev/null; then
     holder=$(cat "$LOCK/host" 2>/dev/null || echo "?")
-    echo "[$(date -Is)] imbalance study for $ENCODER already locked by $holder; exiting clean"
+    echo "[$(date -Is)] imbalance study already locked by $holder; exiting clean"
     exit 0
 fi
-echo "$(hostname) jobid=${SLURM_JOB_ID} task=${SLURM_ARRAY_TASK_ID}" > "$LOCK/host"
+echo "$(hostname) jobid=${SLURM_JOB_ID}" > "$LOCK/host"
 trap 'rm -rf "$LOCK"' EXIT
 
 export HF_HUB_CACHE=$NFS/huggingface_cache/hub
@@ -33,12 +35,12 @@ export SONIC_DATASET_DIR=$NFS/dataset_audio
 cd /home/spanio/jobs/sonic-taste-regressor
 uv sync --no-cache
 
-echo "[$(date -Is)] running imbalance study for $ENCODER on $(hostname)"
+echo "[$(date -Is)] running imbalance study for clap + omar-rq on $(hostname)"
 
 uv run sonic-taste-study imbalance \
-    --encoders "$ENCODER" \
+    --encoders clap omar-rq \
     --cache-root "$NFS/cache" \
     --output-dir "$NFS/runs/imbalance_study" \
     --device cpu
 
-echo "[$(date -Is)] done imbalance study for $ENCODER"
+echo "[$(date -Is)] done imbalance study"
