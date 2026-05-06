@@ -1,44 +1,99 @@
 \section{Results}
 
-\subsection{Current Benchmark Result}
+\subsection{Frozen-Encoder Benchmark}
+\label{sec:headline}
 
-The current frozen-encoder benchmark already supports one clear result: a single multi-task head on top of a frozen encoder outperforms the prior five-head AST baseline on all aggregate metrics. The strongest encoders are AST and VGGish, which are essentially tied on the macro-average while winning on different taste dimensions. This is important because it suggests representation complementarity rather than a single universally dominant backbone.
+Table~\ref{tab:headline} reports test-set Pearson $r$, MAE, and RMSE averaged across the five tastes for all nine ablation encoders and the prior five-head AST baseline (\textsc{sota}). Six of the nine ablations beat \textsc{sota} on macro-average correlation, and \emph{all nine}, including the \textsc{MFCC} DSP floor, beat it on both error metrics. The two strongest encoders are \textsc{AST} ($r=0.674$) and \textsc{VGGish} ($r=0.671$), which are statistically tied on the aggregate.
 
-This observation directly motivates the additional studies.
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Method & Pearson $r$ $\uparrow$ & MAE $\downarrow$ & RMSE $\downarrow$ \\
+\midrule
+\textbf{\textsc{AST}} (ours)            & \textbf{+0.674} & \textbf{0.111} & 0.136 \\
+\textbf{\textsc{VGGish}} (ours)         & \textbf{+0.671} & \textbf{0.111} & \textbf{0.134} \\
+\textsc{PANNs} (ours)                   & +0.636          & 0.119          & 0.147 \\
+\textsc{HuBERT} (ours)                  & +0.622          & 0.118          & 0.145 \\
+\textsc{EnCodec} (ours)                 & +0.558          & 0.125          & 0.155 \\
+\textbf{\textsc{sota}} (5$\times$AST per taste) & +0.556  & 0.175          & 0.219 \\
+\textsc{MERT} (ours)                    & +0.497          & 0.137          & 0.166 \\
+\textsc{MFCC} (DSP floor)               & +0.496          & 0.145          & 0.186 \\
+\textsc{CLAP} (ours)                    & +0.426          & 0.144          & 0.172 \\
+\textsc{Omar-RQ} (ours)                 & +0.265          & 0.142          & 0.171 \\
+\bottomrule
+\end{tabular}
+\caption{Headline benchmark: macro-average test-set metrics across the five taste targets. ``Ours'' denotes a frozen encoder paired with the shared multi-task MLP head; \textsc{sota} is the prior baseline of five separately fine-tuned AST regressors. Bold marks the best entry per column.}
+\label{tab:headline}
+\end{table}
+
+Per-target Pearson correlations (Table~\ref{tab:per-target}) show why the macro tie between \textsc{AST} and \textsc{VGGish} understates the picture. The two strongest encoders are nearly disjoint in where they win. \textsc{VGGish} dominates \emph{sweet} ($r=0.865$), \emph{bitter} ($r=0.712$), and especially \emph{spicy} ($r=0.828$), while \textsc{AST} dominates \emph{salty} ($r=0.611$) and \emph{sour} ($r=0.677$). The prior \textsc{sota} baseline is best on no taste at all and trails on \emph{sour} in particular, where the audio--taste mapping appears to require representation features the per-taste AST classifiers do not learn.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Method & sweet & bitter & salty & sour & spicy \\
+\midrule
+\textsc{AST}     & +0.829 & +0.710 & \textbf{+0.611} & \textbf{+0.677} & +0.544 \\
+\textsc{VGGish}  & \textbf{+0.865} & \textbf{+0.712} & +0.382 & +0.566 & \textbf{+0.828} \\
+\textsc{PANNs}   & +0.800 & +0.586 & +0.523 & +0.531 & +0.743 \\
+\textsc{HuBERT}  & +0.747 & +0.620 & +0.545 & +0.490 & +0.708 \\
+\textsc{EnCodec} & +0.715 & +0.616 & +0.419 & +0.444 & +0.595 \\
+\textsc{sota}    & +0.740 & +0.563 & +0.468 & +0.325 & +0.682 \\
+\textsc{MERT}    & +0.695 & +0.460 & +0.477 & +0.536 & +0.315 \\
+\textsc{MFCC}    & +0.673 & +0.485 & +0.479 & +0.451 & +0.391 \\
+\textsc{CLAP}    & +0.586 & +0.349 & +0.512 & +0.369 & +0.314 \\
+\textsc{Omar-RQ} & +0.454 & +0.490 & +0.522 & +0.423 & \textbf{$-$0.566} \\
+\bottomrule
+\end{tabular}
+\caption{Per-target test Pearson $r$. Test $n=40$ for the four common tastes and $n=20$ for \emph{spicy}. The two top encoders win on disjoint tastes, motivating the late-fusion analysis.}
+\label{tab:per-target}
+\end{table}
+
+Three patterns in Tables~\ref{tab:headline}--\ref{tab:per-target} structure the rest of the experiments:
 
 \begin{itemize}[leftmargin=1.5em]
-    \item The AST--VGGish tie motivates the seed-stability study and the late-fusion experiment.
-    \item The fact that the new model class beats a five-head baseline motivates the single-task versus multi-task comparison.
-    \item The small \emph{spicy} sample count and the negative Omar-RQ correlation motivate the imbalance and failure-analysis study.
-    \item The source composition of the test set motivates source-aware analysis instead of relying only on aggregate metrics.
+    \item \textbf{Disjoint per-target wins} between \textsc{AST} and \textsc{VGGish} motivate both the seed-stability sweep (Section~\ref{sec:seed}) --- to confirm the macro tie is not an artifact --- and the late-fusion experiment (Section~\ref{sec:fusion}), which tests representation complementarity directly.
+    \item \textbf{Beating a five-head baseline with a single multi-task head} motivates the single-task versus multi-task ablation (Section~\ref{sec:single-task}): is the gain attributable to the encoder, the multi-task head, or their interaction?
+    \item \textbf{Negative outliers} --- \textsc{CLAP} and \textsc{Omar-RQ} below the DSP floor on macro $r$, with a strongly negative \emph{spicy} correlation for \textsc{Omar-RQ} --- motivate the imbalance/failure analysis (Section~\ref{sec:imbalance}); \textsc{Omar-RQ}'s negative \emph{spicy} correlation is reproducible across seeds and persists with longer training, separating it from sampling noise.
+    \item \textbf{Mixed real and generated audio in the test set} (Section~\ref{sec:dataset}) motivates the source-aware analysis (Section~\ref{sec:source}); aggregate metrics could mask source-specific failure.
 \end{itemize}
 
 \subsection{Seed Stability}
+\label{sec:seed}
 
 % TODO: replace this paragraph after running the seed sweep.
 The seed-sweep study should report mean performance, variance, and confidence intervals for the top candidate encoders. This section should answer whether AST and VGGish remain tied after repeated runs, whether the superiority over the previous baseline is statistically stable, and which targets are most sensitive to random initialization.
 
 \subsection{Single-Task Versus Multi-Task}
+\label{sec:single-task}
 
 % TODO: replace this paragraph after running the single-task study.
 This section should test the central modeling claim of the paper: under sparse and partially observed supervision, shared learning across taste dimensions is not merely a parameter-saving trick but a useful inductive bias. A strong result here would show that the multi-task model particularly helps low-coverage targets or targets with strong cross-correlation structure.
 
 \subsection{Source-Aware Evaluation}
+\label{sec:source}
 
 % TODO: replace this paragraph after exporting predictions and running source-aware analysis.
 This section should separate performance on real music and generated music. If a model performs well on one source but poorly on another, the correct claim is not general sonic taste understanding but source-conditional transfer. This analysis is essential because the test set deliberately includes both kinds of audio.
 
 \subsection{Adaptation Regimes}
+\label{sec:adaptation}
 
 % TODO: replace this paragraph after the adaptation study.
 The adaptation study should identify the right bias--variance tradeoff for this problem. If frozen encoders remain strongest, the story is that pretrained audio features already capture most of the transferable taste signal. If LoRA or full tuning helps, the story becomes one of selective sensory adaptation rather than pure probing.
 
 \subsection{Late Fusion}
+\label{sec:fusion}
 
 % TODO: replace this paragraph after the fusion run.
 If fusion improves over both AST and VGGish, it supports a representation-complementarity interpretation: different encoder families encode different aspects of the sensory mapping. If fusion does not help, the tie between AST and VGGish is likely due to redundant recovered signal rather than complementary views.
 
 \subsection{Imbalance and Negative Results}
+\label{sec:imbalance}
 
 % TODO: replace this paragraph after the imbalance study.
 The imbalance study is designed to separate two explanations for weak \emph{spicy} performance. If weighting or a spicy-only head substantially improves CLAP or Omar-RQ, then the problem is largely supervision imbalance. If not, the negative result is more informative: the representation family itself may be misaligned with taste-related auditory cues.

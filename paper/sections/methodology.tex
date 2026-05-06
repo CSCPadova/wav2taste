@@ -8,6 +8,17 @@ Given an audio clip $x$, the goal is to predict a five-dimensional taste vector
 \]
 Targets are partially observed. Let $m \in \{0,1\}^5$ denote the observation mask for a sample. Training minimizes masked regression loss only over observed cells.
 
+\subsection{Dataset}
+\label{sec:dataset}
+
+Experiments use the \texttt{csc-unipd/norm-sonic-seasoning} dataset, a normalized aggregation of three sources of audio--taste annotations: a real-music collection annotated by an expert listener (\emph{valentina}), a generated-music collection produced with MusicGen and labeled per prompt (\emph{tasty-musicgen}), and an external taste-affect collection following Guedes et~al.\ (2023)\footnote{Full citations are deferred to the related-work section, which currently contains \texttt{TODO} markers.} (\emph{brayan}). Each sample provides up to five real-valued taste ratings on $[0, 1]$, plus the metadata column \texttt{audio\_path} pointing to a 15-second mono WAV.
+
+\paragraph{Splits.} The dataset ships a deliberate \texttt{split} column with three roles. The training split (269 clips) supports head fitting; the validation split is used for early stopping and hyperparameter selection; the test split (40 clips) holds out the entire \emph{valentina} real-music subset together with five examples per prompt of \emph{tasty-musicgen}. This construction makes the test set both a generalization probe (the real-music portion is unseen at training time) and a structured fairness check (every generation prompt is represented in both train and test). Splits are not re-shuffled in any experiment.
+
+\paragraph{Per-target imbalance.} Coverage is uneven across tastes. \emph{Sweet} has $\approx 204$ training samples, while \emph{spicy} has only $\approx 46$. This imbalance is intentional and reflects the source data; it is not a sampling artifact, and it is the central reason the imbalance and significance studies report per-target metrics rather than only macro averages. On the test split, the four common tastes appear in $n=40$ samples each, while \emph{spicy} appears in only $n=20$, narrowing the precision of the corresponding correlation estimates.
+
+\paragraph{Sample preparation.} Each clip is loaded via \texttt{soundfile}, downmixed to mono if needed, resampled to the encoder's expected sampling rate, and truncated to the first 15~seconds. No data augmentation, normalization, or balancing is applied at this stage; per-encoder embeddings are precomputed once and cached on disk so that all ablations train on identical inputs.
+
 \subsection{Base Model}
 
 The base model follows a simple transfer-learning structure:
@@ -17,6 +28,35 @@ x \rightarrow f_{\theta}(x) \rightarrow h_{\phi}(f_{\theta}(x)) \rightarrow \hat
 where $f_{\theta}$ is a pretrained audio encoder and $h_{\phi}$ is a small MLP regressor with sigmoid-bounded outputs. This design is intentionally simple. The paper is not trying to hide modeling choices behind a large end-to-end stack; it is trying to isolate which encoder families and transfer regimes actually matter.
 
 The default benchmark uses frozen encoders plus cached clip embeddings. This makes ablations fast and keeps the main comparison focused on representational transfer rather than optimization instability.
+
+\subsection{Encoder Suite}
+\label{sec:encoders}
+
+We compare nine encoders chosen to span the major families of pretrained audio representations rather than to maximize parameter count. The intent is to test which inductive biases transfer to taste prediction, not to leaderboard-fit. Table~\ref{tab:encoders} summarizes the suite; each column is included precisely because it differs from the others on at least one of pretraining domain, supervision style, or model class.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Encoder & Family & Role in the suite \\
+\midrule
+\textsc{MFCC}     & DSP features & Floor: any learned encoder must beat this \\
+\textsc{VGGish}   & AudioSet CNN ($\sim$72M) & Small CNN reference \\
+\textsc{PANNs}    & AudioSet CNN14 ($\sim$80M) & Mid-size audio-event CNN \\
+\textsc{AST}      & AudioSet transformer ($\sim$86M) & Large transformer reference \\
+\textsc{CLAP}     & Audio--text contrastive & Multimodal supervision \\
+\textsc{MERT}     & Music self-supervision (HuBERT-style) & Music-domain SSL \\
+\textsc{Omar-RQ}  & Music self-supervision (RQ tokens) & Alternative music-SSL \\
+\textsc{HuBERT}   & Speech self-supervision & Out-of-domain SSL control \\
+\textsc{EnCodec}  & Neural audio codec & Codec-derived encoder \\
+\bottomrule
+\end{tabular}
+\caption{Encoder suite. Selection is over family rather than scale, so the benchmark answers ``which family transfers?'' rather than ``which has more parameters?''}
+\label{tab:encoders}
+\end{table}
+
+For each encoder we adopt the published preprocessing pipeline (sampling rate, mel parameters, tokenization) and use the post-pooling clip-level embedding. The MLP head is identical across encoders apart from input dimension.
 
 \subsection{Training Objectives}
 
