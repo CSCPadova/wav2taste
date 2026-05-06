@@ -4,16 +4,19 @@
 #SBATCH --time=02:00:00
 #SBATCH --mem=32G
 #SBATCH --cpus-per-task=8
-#SBATCH --array=0-1
+#SBATCH --array=0-8
+#SBATCH --time=06:00:00
 #SBATCH --output=slurm/logs/cache_%A_%a.out
 #SBATCH --error=slurm/logs/cache_%A_%a.err
 set -euo pipefail
 
-# CPU-only encoders. mfcc is pure torchaudio DSP; vggish is a small CNN that
-# finishes in minutes on CPU over a few hundred 10-15s clips. Running these
-# without a GPU avoids burning a scarce gres slot on trivial work.
-# Heavier transformer/CNN encoders live in slurm/cache_encoders.sh (GPU).
-ENCODERS=(mfcc vggish)
+# CPU fallback for the cache pipeline. mfcc + vggish are always cheap on CPU;
+# the heavier transformer/CNN encoders are also runnable here as a backup
+# when the GPU queue is slow to schedule. cache.py short-circuits on
+# cache-exists, and the NFS lock below prevents racing with the GPU array
+# in slurm/cache_encoders.sh — whichever (CPU or GPU) wins the lock per
+# encoder runs the work; the other exits clean.
+ENCODERS=(mfcc vggish clap mert ast encodec hubert panns omar-rq)
 ENCODER=${ENCODERS[$SLURM_ARRAY_TASK_ID]}
 
 NFS=/nfsd/voce/machine_learning/experiments/sonic-taste-regressor
