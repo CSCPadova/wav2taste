@@ -3,7 +3,7 @@
 
 \subsection{Dataset}
 
-Experiments use the \texttt{csc-unipd/norm-sonic-seasoning} dataset, a normalized aggregation of three sources of audio--taste annotations: a real-music collection annotated by an expert listener (\emph{valentina}), a generated-music collection produced with MusicGen and labeled per prompt (\emph{tasty-musicgen}), and an external taste-affect collection following Guedes et~al.\ (2023) (\emph{brayan}). Each sample provides up to five real-valued taste ratings on $[0, 1]$, plus the metadata column \texttt{audio\_path} pointing to a 15-second mono WAV.
+Experiments use the \texttt{csc-unipd/norm-sonic-seasoning} dataset, a normalized aggregation of three sources of audio--taste annotations: a real-music collection annotated by an expert listener (\emph{valentina}), a generated-music collection produced with MusicGen and labeled per prompt (\emph{tasty-musicgen}), and an external taste-affect collection following \citet{guedes2023taste} (\emph{brayan}). Each sample provides up to five real-valued taste ratings on $[0, 1]$, plus the metadata column \texttt{audio\_path} pointing to a 15-second mono WAV.
 
 \paragraph{Splits.} The dataset ships a deliberate \texttt{split} column with three roles. The training split (269 clips) supports head fitting; the validation split is used for early stopping and hyperparameter selection; the test split (40 clips) holds out the entire \emph{valentina} real-music subset together with five examples per prompt of \emph{tasty-musicgen}. This construction makes the test set both a generalization probe (the real-music portion is unseen at training time) and a structured fairness check (every generation prompt is represented in both train and test). Splits are not re-shuffled in any experiment.
 

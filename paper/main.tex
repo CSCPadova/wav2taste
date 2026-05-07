@@ -1,25 +1,67 @@
 \documentclass[11pt]{article}
 
 % TODO: vendor iclr2026_conference.sty when ICLR releases the template, then
-%       swap the line below for `\usepackage{iclr2026_conference}` and remove
-%       the geometry override.
+%       replace the preamble below with the conference style.
+
+% --- Layout & encoding ------------------------------------------------------
 \usepackage[margin=1in]{geometry}
-\usepackage{booktabs}
-\usepackage{graphicx}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+% --- Modern typography ------------------------------------------------------
+\usepackage{mathpazo}               % Palatino body + matching math fonts
+\linespread{1.05}                   % slight breathing room for Palatino
+\usepackage[expansion=false]{microtype}  % kerning + protrusion (no font expansion: mathpazo lacks scalable variants)
+
+% --- Math, tables, graphics, lists -----------------------------------------
 \usepackage{amsmath}
 \usepackage{amssymb}
-\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{graphicx}
 \usepackage{enumitem}
-\usepackage{xcolor}
-\usepackage{tcolorbox}
 
+% --- Color, boxes, references, hyperlinks ----------------------------------
+\usepackage{xcolor}
+\definecolor{accent}{RGB}{0,90,130}      % muted dark teal/blue
+\definecolor{accentLight}{RGB}{220,234,242}
+
+\usepackage{tcolorbox}
+\usepackage[round,authoryear,sort&compress]{natbib}
+\usepackage{titlesec}
+
+\usepackage[
+    colorlinks=true,
+    linkcolor=accent,
+    citecolor=accent,
+    urlcolor=accent,
+    linktoc=all,
+]{hyperref}
+
+% --- Heading style ---------------------------------------------------------
+% Sans-serif headings in the accent color give a clean visual contrast with
+% the serif body and tighten the hierarchy.
+\titleformat*{\section}{\Large\sffamily\bfseries\color{accent}}
+\titleformat*{\subsection}{\large\sffamily\bfseries\color{accent!85!black}}
+\titleformat*{\subsubsection}{\normalsize\sffamily\bfseries}
+\titleformat*{\paragraph}{\normalsize\sffamily\bfseries\color{accent!75!black}}
+
+\setcounter{tocdepth}{2}             % TOC: sections + subsections only
+
+% --- Placeholder environment ----------------------------------------------
 % Distinct visual marker for sections whose results are not yet computed.
 \newtcolorbox{placeholder}[1]{
-    colback=yellow!10, colframe=orange!60!black,
-    title={Placeholder: #1}, fonttitle=\bfseries,
+    colback=accentLight, colframe=accent,
+    title={Placeholder: #1},
+    fonttitle=\bfseries\sffamily,
+    coltitle=white,
+    boxrule=0.6pt,
+    arc=2pt,
 }
 
-\title{Learning Taste from Audio: Transfer, Robustness, Mechanism, and Domain Shift in Sonic Taste Regression}
+% --- Title metadata -------------------------------------------------------
+\title{\bfseries\sffamily\color{accent}Learning Taste from Audio:\\[2pt]
+       \large Transfer, Robustness, Mechanism, and Domain Shift\\
+              in Sonic Taste Regression}
 \author{Matteo Spanio}
 \date{}
 
@@ -30,6 +72,10 @@
 \begin{abstract}
 Humans reliably associate sound with chemical-sense concepts such as sweetness, bitterness, sourness, saltiness, and spiciness, yet contemporary multimodal learning pipelines rarely model these dimensions explicitly. We introduce a frozen-encoder benchmark for sonic taste regression and use it to compare nine pretrained audio backbones --- spanning DSP features, small CNNs, large transformers, audio-text models, music self-supervision, speech self-supervision, audio-event tagging, and neural codecs --- under a single multi-task MLP head that predicts five taste intensities (\emph{sweet}, \emph{bitter}, \emph{salty}, \emph{sour}, \emph{spicy}). On a held-out test set composed of real and generated music, this simple architecture beats a prior five-head AST baseline on every aggregate metric. The smallest pretrained backbone in the suite (\textsc{VGGish}, 72M parameters) ties the largest (\textsc{AST}, 86M) on macro-average correlation while winning on different taste dimensions, suggesting representation complementarity rather than scale dominance. We extend the benchmark with eleven analyses --- seed stability, k-fold cross-validation, label-shuffle permutation tests, single-task versus multi-task learning, source-aware generalization, adaptation regimes, late encoder fusion, sparse-target failure analysis, comparison to inter-rater human ceilings, mechanistic probing (psychoacoustic features, CKA, integrated gradients, cross-modal correspondence on synthetic stimuli), and a downstream retrieval-by-taste-profile demonstration --- to characterize \emph{why} the gain appears, \emph{where} it is stable, \emph{how} it relates to human label noise, and \emph{which} encoder families fail. The full benchmark and study suite is released as a reproducible repository.
 \end{abstract}
+
+\vspace{0.6em}
+{\small\tableofcontents}
+\vspace{0.6em}
 
 \input{sections/introduction}
 \input{sections/related_work}
@@ -44,7 +90,11 @@ Humans reliably associate sound with chemical-sense concepts such as sweetness, 
 \input{sections/mechanistic}
 \input{sections/retrieval}
 \input{sections/conclusion}
+
 \appendix
 \input{sections/appendix}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
 
 \end{document}

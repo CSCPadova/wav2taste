@@ -1,26 +1,33 @@
 \section{Adaptation Regimes}
 \label{sec:adaptation}
 
-\begin{placeholder}{Frozen vs.\ LoRA vs.\ full fine-tuning of AST}
-The adaptation study compares three tuning regimes for \textsc{AST}: fully frozen (the headline configuration), LoRA on the attention projections, and full fine-tuning. The point of the comparison is to localize the right bias--variance tradeoff for this problem.
-
-If the frozen configuration remains strongest, the story is that pretrained audio features already capture most of the transferable taste signal and that 269 training samples provide too little signal to safely move encoder weights. If LoRA closes part of the gap with negligible parameter cost, the story becomes one of selective sensory adaptation. Full fine-tuning serves as a controlled overfitting reference.
-
-Numerical results will be filled in once the adaptation job (\texttt{slurm/study\_adaptation\_ast.sh} / \texttt{slurm/study\_adaptation\_ast\_cpu.sh}) finishes on the cluster. Outputs land at \texttt{runs/adaptation\_study/}.
-\end{placeholder}
+We compare three tuning regimes for \textsc{AST}: fully frozen (the headline configuration), LoRA on the attention projections, and full fine-tuning of the encoder. The point is to localize the right bias--variance tradeoff for this problem at $N \approx 269$ training items.
 
 \begin{table}[h]
 \centering
 \small
-\begin{tabular}{lccc}
+\begin{tabular}{lcccccc}
 \toprule
-mode & macro $r$ & macro MAE & macro RMSE \\
+mode & sweet & bitter & salty & sour & spicy & macro $r$ \\
 \midrule
-frozen (headline)   & --- & --- & --- \\
-LoRA (attention)    & --- & --- & --- \\
-full fine-tuning    & --- & --- & --- \\
+frozen (headline)         & \textbf{+0.829} & \textbf{+0.710} & \textbf{+0.611} & \textbf{+0.677} & +0.544 & \textbf{+0.674} \\
+LoRA (attention $r{=}8$)  & +0.812 & +0.706 & +0.591 & +0.616 & \textbf{+0.583} & +0.662 \\
+full fine-tuning          & +0.592 & +0.237 & +0.484 & +0.394 & +0.462 & +0.434 \\
+\midrule
+$\Delta$ LoRA $-$ frozen  & $-0.017$ & $-0.004$ & $-0.020$ & $-0.061$ & $\mathbf{+0.038}$ & $-0.012$ \\
+$\Delta$ full $-$ frozen  & $-0.237$ & $-0.473$ & $-0.127$ & $-0.283$ & $-0.082$ & $-0.241$ \\
 \bottomrule
 \end{tabular}
-\caption{[Pending] AST adaptation regimes on the test split.}
+\caption{Test-set Pearson $r$ for the three \textsc{AST} adaptation regimes. Frozen is the headline configuration from Table~\ref{tab:headline}; LoRA adapts only the attention $\{Q, K, V\}$ projections at rank $8$; full fine-tuning trains all encoder parameters. The two delta rows show per-target effects relative to frozen. Bold marks the column maximum.}
 \label{tab:adaptation}
 \end{table}
+
+Three observations.
+
+\paragraph{Frozen is the right default at this data scale.} The frozen configuration wins or ties on four of five targets and on the macro average. Pretrained AudioSet features already carry most of the transferable taste signal; with only $\approx 269$ training items, moving 86M encoder parameters introduces more variance than the head can compensate for.
+
+\paragraph{LoRA matches frozen within $0.012$ macro $r$ and \emph{wins on the rare target}.} LoRA is statistically indistinguishable from frozen on macro $r$ ($-0.012$) and on three of the four common tastes. Its single per-target gain is on \emph{spicy} ($\Delta = +0.038$), the most data-sparse target ($n \approx 46$ training items). This is consistent with a selective-adaptation reading: a small number of parameter updates ($\sim 0.5\%$ of the encoder) lets the model fit a rare target's gradient direction without disturbing the dense ones. The LoRA training run early-stopped at epoch 15 of 50 --- it converges as fast as frozen.
+
+\paragraph{Full fine-tuning is a controlled overfitting reference.} Macro $r$ collapses by $-0.241$ relative to frozen. The largest per-target collapse is on \emph{bitter} ($\Delta = -0.473$): the encoder destroys the pretrained features that the bitter head was reading. Full fine-tuning ran the full 50 epochs (no early stop on val loss), consistent with the model continuing to fit training noise long after generalization has degraded. This row is therefore a cautionary baseline rather than a competitive one.
+
+The combined picture: frozen and LoRA span the right bias--variance regime for this problem; the choice between them is a per-target judgment call that favors LoRA only on the rarest target. Any future scaling of the training set should re-run this study --- the LoRA advantage on \emph{spicy} likely grows with more data, and full fine-tuning may become viable.

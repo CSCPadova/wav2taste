@@ -139,6 +139,42 @@ uv run sonic-taste-study significance \
     --output-dir runs/significance_ast_vs_sota
 ```
 
+## Commands reference
+
+All commands run via `uv run`. The full study suite is reproducible end-to-end from the cluster orchestrator [`slurm/submit_paper_jobs.sh`](slurm/submit_paper_jobs.sh).
+
+### Core entry points
+
+| command | what it does |
+|---|---|
+| `sonic-taste-cache --encoder <name>` | Precompute and cache frozen-encoder embeddings for one encoder. |
+| `sonic-taste-train --encoder <name>` | Train the MLP head against the cached embeddings. |
+| `sonic-taste-eval --checkpoint <best.pt>` | Evaluate a saved checkpoint and dump test predictions. |
+| `sonic-taste-sota` | Reference baseline: load + evaluate the five external `csc-unipd/ast-finetuned-{taste}` regressors. |
+| `sonic-taste-compare` | Aggregate `runs/*/summary.json` into a paper-ready Markdown + LaTeX comparison table. |
+
+### Study subcommands (`sonic-taste-study <subcommand>`)
+
+| subcommand | what it does |
+|---|---|
+| `seed-sweep` | Repeat one configuration over multiple seeds and report mean ± std. |
+| `single-task` | Train one independent head per taste and merge predictions. |
+| `source-eval` | Compare saved prediction files broken down by source (valentina / tasty-musicgen / brayan). |
+| `adaptation` | Frozen vs. LoRA vs. full fine-tuning sweep. |
+| `fusion` | Train a gated late-fusion head on multiple cached encoders. |
+| `imbalance` | Probe sparse-target failure (multi-task / weighted / single-task variants). |
+| `significance` | Paired bootstrap difference between two prediction files. |
+| `human-ceiling` | Compare model Pearson r to per-source inter-rater r ceiling. |
+| `permutation-test` | Per-target label-shuffle permutation p-values. |
+| `retrieval` | Retrieve test items by predicted taste profile (Precision@k, NDCG@k). |
+| `cka` | Pairwise linear CKA between cached encoder embeddings. |
+| `psychoacoustic-probe` | Ridge probe per encoder onto librosa psychoacoustic descriptors. |
+| `kfold` | k-fold CV on train+val with the test split held out. |
+| `saliency` | Hand-rolled integrated gradients on AST mel-spec inputs. |
+| `crossmodal-verify` | Evaluate a checkpoint on synthetic literature-grounded stimuli. |
+
+Run `uv run sonic-taste-study <subcommand> --help` for the full argument list. Each writes `runs/<name>/summary.json` and `runs/<name>/report.md`; many also save `test_predictions.npz` for downstream comparison.
+
 ## Adding a new encoder
 
 1. Create `src/sonic_taste_regressor/encoders/myenc.py`:
