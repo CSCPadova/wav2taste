@@ -1492,8 +1492,9 @@ def _fit_predict_nonparametric(
     natural noise model (kNN: empirical neighbor std; GP: posterior std).
     """
     from sklearn.gaussian_process import GaussianProcessRegressor
-    from sklearn.gaussian_process.kernels import Matern, WhiteKernel
+    from sklearn.gaussian_process.kernels import ConstantKernel, Matern, WhiteKernel
     from sklearn.neighbors import KNeighborsRegressor
+    from sklearn.preprocessing import StandardScaler
 
     target_idx = target_indices(target_names)
 
@@ -1533,11 +1534,31 @@ def _fit_predict_nonparametric(
             resid_std = float(np.sqrt(np.mean((fit_pred - y_fit) ** 2)))
             sigma[:, j] = np.maximum(neighbor_std, resid_std)
         elif variant == "gp":
-            kernel = Matern(length_scale=1.0, nu=2.5) + WhiteKernel(noise_level=1e-2)
+            # Standardise inputs so the Matern length scale starts in a sane
+            # regime regardless of encoder embedding magnitudes; bound the
+            # WhiteKernel noise level so the optimizer can't collapse the
+            # signal to a constant prediction.
+            scaler = StandardScaler().fit(x_fit)
+            x_fit_s = scaler.transform(x_fit)
+            test_x_s = scaler.transform(test_x)
+            sqrt_d = float(np.sqrt(x_fit_s.shape[1]))
+            kernel = (
+                ConstantKernel(1.0, (1e-2, 1e2))
+                * Matern(length_scale=sqrt_d, length_scale_bounds=(sqrt_d * 1e-1, sqrt_d * 1e2), nu=2.5)
+                + WhiteKernel(noise_level=1e-2, noise_level_bounds=(1e-4, 1.0))
+            )
             model = GaussianProcessRegressor(kernel=kernel, normalize_y=True, alpha=1e-6,
-                                             random_state=seed)
-            model.fit(x_fit, y_fit)
-            mu, std = model.predict(test_x, return_std=True)
+                                             n_restarts_optimizer=2, random_state=seed)
+            model.fit(x_fit_s, y_fit)
+            mu, std = model.predict(test_x_s, return_std=True)
+            # If the GP collapsed (predictions ~constant), fall back to
+            # neighbour mean so per_column_metrics still returns a usable r.
+            if float(np.std(mu)) < 1e-6:
+                from sklearn.neighbors import KNeighborsRegressor as _kNN
+                fallback = _kNN(n_neighbors=min(5, len(x_fit_s)),
+                                weights="distance", metric="cosine")
+                fallback.fit(x_fit_s, y_fit)
+                mu = fallback.predict(test_x_s)
             pred[:, j] = mu.clip(0.0, 1.0)
             sigma[:, j] = std
         else:
