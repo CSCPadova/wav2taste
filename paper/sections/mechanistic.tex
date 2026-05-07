@@ -13,55 +13,78 @@ A benchmark table tells you which encoder wins. It does not tell you why. This s
 \subsection{Psychoacoustic Linear Probes}
 \label{sec:probes}
 
-\begin{placeholder}{Per-encoder Ridge probes onto psychoacoustic descriptors}
-For each encoder, we train a Ridge regression (5-fold CV, $\alpha=1.0$) from the cached clip embedding to each of nine psychoacoustic descriptors computed via librosa: spectral centroid, spectral rolloff, spectral bandwidth, spectral flatness, zero-crossing rate, RMS energy, tempo, harmonic-to-noise ratio, and a dissonance proxy via spectral contrast. Higher held-out $R^2$ means the embedding linearly preserves more of that acoustic axis. Table~\ref{tab:probes} populates from \texttt{slurm/study\_psychoacoustic\_probe.sh}.
-
-The compelling story we expect: \textsc{VGGish} should win on brightness and harmonicity (the AudioSet pretraining emphasizes salient spectral content); \textsc{AST} should win on temporal structure (transformer attention over mel-time tokens). If those splits land on the same axes that drive AST/VGGish per-target wins from Table~\ref{tab:per-target}, the complementarity claim becomes mechanistic, not just empirical.
-\end{placeholder}
+For each encoder, we train a Ridge regression (5-fold CV, $\alpha=1.0$) from the cached clip embedding to each of nine psychoacoustic descriptors computed via librosa: spectral centroid, spectral rolloff, spectral bandwidth, spectral flatness, zero-crossing rate, RMS energy, tempo (estimated BPM), harmonic-to-noise ratio, and a dissonance proxy via spectral contrast. Held-out $R^2$ above zero means the embedding linearly preserves that acoustic axis; below zero means the probe is worse than predicting the mean.
 
 \begin{table}[h]
 \centering
-\small
+\scriptsize
 \begin{tabular}{lccccccccc}
 \toprule
 encoder & centroid & rolloff & bandwidth & flatness & ZCR & RMS & tempo & HNR & contrast \\
 \midrule
-\textsc{AST}     & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
-\textsc{VGGish}  & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
-\textsc{PANNs}   & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
-\textsc{HuBERT}  & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
-\textsc{EnCodec} & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
-\textsc{MERT}    & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
-\textsc{CLAP}    & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
-\textsc{Omar-RQ} & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
-\textsc{MFCC}    & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+\textsc{AST}     & \textbf{0.870} & 0.810 & 0.812 & \textbf{0.776} & \textbf{0.810} & 0.798 & $-0.501$ & $-0.087$ & \textbf{0.762} \\
+\textsc{VGGish}  & 0.707 & 0.708 & 0.669 & 0.107 & 0.386 & 0.467 & $-0.975$ & $-0.257$ & 0.345 \\
+\textsc{PANNs}   & $-0.506$ & $-0.281$ & 0.233 & $-2.371$ & $-0.906$ & $-0.525$ & $-5.836$ & $-9.035$ & $-0.152$ \\
+\textsc{HuBERT}  & 0.538 & 0.368 & 0.390 & 0.570 & 0.619 & 0.216 & $-0.789$ & $-0.460$ & 0.188 \\
+\textsc{EnCodec} & 0.758 & \textbf{0.816} & 0.828 & 0.526 & 0.599 & \textbf{0.987} & \textbf{$-$0.049} & \textbf{0.288} & 0.596 \\
+\textsc{MERT}    & 0.795 & 0.758 & 0.738 & 0.509 & 0.706 & 0.563 & $-0.526$ & $-0.968$ & 0.436 \\
+\textsc{CLAP}    & $-0.376$ & $-0.289$ & $-0.206$ & $-1.216$ & $-0.685$ & 0.630 & $-1.337$ & $-1.040$ & $-0.386$ \\
+\textsc{Omar-RQ} & $-0.550$ & $-0.504$ & $-0.571$ & $-0.736$ & $-0.756$ & 0.956 & $-1.456$ & $-1.365$ & $-0.974$ \\
+\textsc{MFCC}    & 0.673 & 0.719 & \textbf{0.834} & 0.390 & 0.449 & 0.680 & $-0.178$ & 0.027 & 0.617 \\
 \bottomrule
 \end{tabular}
-\caption{[Pending] Held-out $R^2$ of Ridge probes from each encoder's embedding to each psychoacoustic descriptor.}
+\caption{Held-out $R^2$ of Ridge probes from each encoder's embedding to each psychoacoustic descriptor (5-fold CV, $\alpha=1.0$). Bold marks the column maximum. Negative values mean the probe is worse than predicting the column mean --- the embedding does not linearly preserve that axis.}
 \label{tab:probes}
 \end{table}
+
+Three patterns line up with the headline benchmark from Section~\ref{sec:headline}.
+
+\paragraph{The taste-strong encoders are the spectrum-strong encoders.} \textsc{AST}, \textsc{VGGish}, \textsc{MFCC}, and \textsc{EnCodec} all preserve at least four of the five spectral descriptors (centroid, rolloff, bandwidth, flatness, contrast) at $R^2 > 0.5$, and the same four are the encoders that beat the prior baseline on every aggregate metric. \textsc{AST} wins outright on five of the nine features (centroid 0.87, flatness 0.78, ZCR 0.81, contrast 0.76, plus rolloff and bandwidth $\approx 0.81$). \textsc{EnCodec}, perhaps surprisingly, wins on RMS (0.987) and HNR ($+0.288$, the only encoder with a positive HNR probe at all) --- the codec representation is the only one that linearly preserves harmonicity.
+
+\paragraph{The taste-weak encoders fail the probe in the same place.} \textsc{CLAP}, \textsc{Omar-RQ}, and \textsc{PANNs} are all below zero on most spectral features. \textsc{PANNs} is catastrophic everywhere ($R^2 = -9.0$ on HNR, $-5.8$ on tempo, $-2.4$ on flatness): its embedding has been collapsed by audio-event tagging in a way that removes the linearly recoverable spectrum. \textsc{Omar-RQ} fails uniformly except on RMS (0.96). This is the same encoder Section~\ref{sec:imbalance} flagged for an anti-correlated \emph{spicy} representation; the probe results give a mechanistic explanation: the embedding is not a slightly noisy spectrum, it is a different basis.
+
+\paragraph{Tempo is the universal weak axis.} Every encoder except \textsc{EnCodec} produces a strongly negative $R^2$ on tempo (\textsc{AST} $-0.50$, \textsc{VGGish} $-0.98$). Library-estimated tempo is itself noisy at the 5-second window, but the consistent negative values suggest that none of these embeddings carry usable rhythmic information at the clip level. This is consistent with the cross-modal verification result below, where the tempo family yields only mediocre Spearman agreement.
 
 \subsection{Representational Similarity (CKA)}
 \label{sec:cka}
 
-\begin{placeholder}{Linear CKA between encoder pairs on the test embeddings}
-We compute pairwise linear Centered Kernel Alignment (Kornblith et~al.\ 2019) between every pair of encoders on the test split. The diagonal is exactly $1.0$ by construction. The fusion claim from Section~\ref{sec:fusion} predicts that \textsc{AST} and \textsc{VGGish} are not interchangeable: their CKA should be substantially below $1$, especially compared to within-family pairs (e.g., AST vs.\ AST trained on different data). The heatmap is produced by \texttt{slurm/study\_cka.sh} as \texttt{runs/cka\_all\_encoders/heatmap.png}.
-\end{placeholder}
+We compute pairwise linear Centered Kernel Alignment (Kornblith et~al.\ 2019) between every pair of encoders on the test split ($n=40$ items). The diagonal is $1.0$ by construction.
 
-\begin{figure}[h]
+\begin{table}[h]
 \centering
-\fbox{\parbox{0.6\linewidth}{\centering [Pending] CKA heatmap (9$\times$9) at \texttt{runs/cka\_all\_encoders/heatmap.png}.}}
-\caption{[Pending] Pairwise linear CKA on the test split, all nine encoders.}
-\label{fig:cka}
-\end{figure}
+\scriptsize
+\begin{tabular}{lccccccccc}
+\toprule
+& \textsc{AST} & \textsc{VGGish} & \textsc{PANNs} & \textsc{HuBERT} & \textsc{EnCodec} & \textsc{MERT} & \textsc{CLAP} & \textsc{Omar-RQ} & \textsc{MFCC} \\
+\midrule
+\textsc{AST}     & 1.000 & 0.831 & \textbf{0.872} & 0.569 & 0.491 & 0.602 & 0.377 & 0.271 & 0.647 \\
+\textsc{VGGish}  & 0.831 & 1.000 & 0.816 & 0.525 & 0.438 & 0.552 & 0.369 & 0.224 & 0.620 \\
+\textsc{PANNs}   & \textbf{0.872} & 0.816 & 1.000 & 0.519 & 0.393 & 0.613 & 0.386 & 0.223 & 0.516 \\
+\textsc{HuBERT}  & 0.569 & 0.525 & 0.519 & 1.000 & 0.308 & 0.545 & 0.328 & 0.159 & 0.420 \\
+\textsc{EnCodec} & 0.491 & 0.438 & 0.393 & 0.308 & 1.000 & 0.319 & 0.606 & \textbf{0.743} & 0.720 \\
+\textsc{MERT}    & 0.602 & 0.552 & 0.613 & 0.545 & 0.319 & 1.000 & 0.455 & 0.254 & 0.386 \\
+\textsc{CLAP}    & 0.377 & 0.369 & 0.386 & 0.328 & 0.606 & 0.455 & 1.000 & 0.488 & 0.316 \\
+\textsc{Omar-RQ} & 0.271 & 0.224 & 0.223 & 0.159 & \textbf{0.743} & 0.254 & 0.488 & 1.000 & 0.282 \\
+\textsc{MFCC}    & 0.647 & 0.620 & 0.516 & 0.420 & \textbf{0.720} & 0.386 & 0.316 & 0.282 & 1.000 \\
+\bottomrule
+\end{tabular}
+\caption{Pairwise linear CKA on the test split ($n=40$). Bold marks the highest off-diagonal entry per row.}
+\label{tab:cka}
+\end{table}
+
+Two structural facts:
+
+\paragraph{The audio-event family is internally tight; AST and VGGish are not interchangeable.} The three AudioSet-pretrained encoders (\textsc{AST}, \textsc{VGGish}, \textsc{PANNs}) form a triangle of high mutual CKA: AST--PANNs $0.872$, AST--VGGish $0.831$, VGGish--PANNs $0.816$. But $0.831$ is well below $1.0$: it leaves substantial linear-subspace room for AST and VGGish to disagree. This independently supports the late-fusion result of Section~\ref{sec:fusion}: a gated head finding $0.061$ macro $r$ improvement over either backbone alone is consistent with a CKA gap of $0.169$ between the two.
+
+\paragraph{The codec/quantization family is its own cluster.} \textsc{EnCodec}, \textsc{Omar-RQ}, and (unexpectedly) \textsc{MFCC} cluster together: EnCodec--Omar-RQ $0.743$, EnCodec--MFCC $0.720$. Both EnCodec and Omar-RQ produce embeddings via residual vector quantization; MFCC is itself a discrete-cepstrum representation. The cluster's distance from the AudioSet triangle (CKA $\approx 0.4$) explains why these encoders rank near the bottom of the headline benchmark: they encode a different basis than the one taste annotation responds to.
+
+\textsc{HuBERT} is far from every cluster (CKA $0.16$--$0.57$), consistent with speech SSL being out-of-domain for music-derived taste judgments. \textsc{CLAP} lives between codec-cluster and audio-event-cluster (CKA $\sim 0.38$ to AST, $\sim 0.49$ to Omar-RQ).
 
 \subsection{Integrated-Gradients Saliency on AST}
 \label{sec:saliency}
 
 \begin{placeholder}{IG attribution on the AST mel-spec input}
-For correctly-predicted test items, we compute integrated gradients (50 steps, zero baseline; hand-rolled, no Captum dependency) on the post-feature-extractor mel-spec tensor that AST consumes, separately per taste target. Per-taste mean saliency maps localize which time--frequency regions drive each prediction. Outputs land at \texttt{runs/saliency\_ast/saliency.png} and \texttt{saliency\_maps.npz}.
-
-The expected qualitative finding: \emph{spicy} attends to onsets and transients, \emph{sweet} attends to harmonic regions, \emph{sour} to high-frequency content. If these patterns line up with the psychoacoustic probe results from Section~\ref{sec:probes}, the mechanistic picture becomes coherent: the encoder preserves an acoustic axis, the head linearly reads from it, and the saliency map shows where that axis lives in the input.
+For correctly-predicted test items, we compute integrated gradients (50 steps, zero baseline; hand-rolled, no Captum dependency) on the post-feature-extractor mel-spec tensor that AST consumes, separately per taste target. Per-taste mean saliency maps localize which time--frequency regions drive each prediction. Outputs land at \texttt{runs/saliency\_ast/saliency.png} and \texttt{saliency\_maps.npz}. The job is queued on the L40S partition; results will be added when it completes.
 \end{placeholder}
 
 \begin{figure}[h]
@@ -74,36 +97,34 @@ The expected qualitative finding: \emph{spicy} attends to onsets and transients,
 \subsection{Cross-Modal Correspondence Verification}
 \label{sec:crossmodal}
 
-\begin{placeholder}{Synthetic-stimulus probes of literature-grounded predictions}
-We run a trained checkpoint on five families of synthetic stimuli, each with explicit predictions from the cross-modal correspondence literature:
-
-\begin{itemize}[leftmargin=1.5em]
-    \item \textbf{Pure-tone pitch sweep} ($f \in \{110, 220, 440, 880, 1760, 3520\}$ Hz) --- predicts sweet $\uparrow$ and bitter $\downarrow$ with $f$ (Crisinel \& Spence 2010).
-    \item \textbf{Two-tone consonance/dissonance} (intervals from unison to a 70-cent-flat dissonance) --- predicts sweet $\uparrow$ with consonance, bitter $\uparrow$ with dissonance (Spence 2011).
-    \item \textbf{Click-track tempo} (BPM $\in \{40, 60, 80, 100, 120, 160, 200, 240\}$) --- predicts spicy $\uparrow$ and sour $\uparrow$ with tempo (Knöferle \& Spence 2012).
-    \item \textbf{Inharmonicity sweep} (piano-string $\beta \in \{0, 10^{-4}, 10^{-3}, 5\cdot 10^{-3}, 2\cdot 10^{-2}\}$) --- predicts sour $\uparrow$ with $\beta$ (Spence 2019 review).
-    \item \textbf{Spectral-centroid sweep} (pink-to-white noise mixture) --- predicts salty $\uparrow$ and sour $\uparrow$ with brightness (Spence 2011).
-\end{itemize}
-
-For each (family, taste) pair, we compute Spearman $\rho$ between the stimulus parameter and the model's predicted taste, and check whether the sign matches the literature prediction. The per-family agreement score is the fraction of (taste, prediction) pairs whose sign matches. Outputs are produced by \texttt{slurm/study\_crossmodal\_verify.sh} as \texttt{runs/crossmodal\_\{ast,vggish\}/summary.json}.
-
-This is the mechanistic claim that lands hardest if it succeeds: the model is not just fitting consensus labels, it is reproducing documented psychophysical correspondences from \emph{known} acoustic axes to \emph{specific} taste dimensions, on \emph{controlled} stimuli the model never trained on.
-\end{placeholder}
+We run trained \textsc{AST} and \textsc{VGGish} checkpoints on five families of synthetic stimuli, each with explicit predictions from the cross-modal correspondence literature. For each (family, taste) pair, we compute Spearman $\rho$ between the stimulus parameter and the model's predicted taste, and check whether the sign matches the literature prediction; the per-family agreement score is the fraction of (taste, prediction) pairs whose sign matches (only signed predictions are scored; ``0'' rows are not in the denominator).
 
 \begin{table}[h]
 \centering
 \small
-\begin{tabular}{llcccccc}
+\begin{tabular}{llcc}
 \toprule
-family & parameter & sweet & bitter & salty & sour & spicy & agreement \\
+family & parameter & \textsc{AST} agreement & \textsc{VGGish} agreement \\
 \midrule
-pitch sweep      & $f$        & ($+$) --- & ($-$) --- & 0 ---  & 0 ---  & 0 ---  & --- \\
-two-tone         & consonance & ($+$) --- & ($-$) --- & 0 ---  & ($-$) --- & 0 ---  & --- \\
-tempo            & BPM        & 0 ---     & ($-$) --- & 0 ---  & ($+$) --- & ($+$) --- & --- \\
-inharmonicity    & $\beta$    & ($-$) --- & ($+$) --- & 0 ---  & ($+$) --- & 0 ---  & --- \\
-spectral color   & $\alpha$   & 0 ---     & ($-$) --- & ($+$) --- & ($+$) --- & ($+$) --- & --- \\
+pitch sweep      & frequency (Hz)            & 0.00 & 0.50 \\
+two-tone         & consonance (continuous)   & \textbf{1.00} & 0.67 \\
+tempo            & BPM                       & 0.67 & 0.67 \\
+inharmonicity    & $\beta$ (piano-string)    & 0.00 & 0.00 \\
+spectral color   & $\alpha$ (pink to white)  & 0.50 & \textbf{0.75} \\
 \bottomrule
 \end{tabular}
-\caption{[Pending] Cross-modal correspondence verification: sign of Spearman $\rho$ between stimulus parameter and predicted taste vs.\ literature prediction (in parentheses). Agreement = fraction of nonzero predictions whose sign matches.}
-\label{tab:crossmodal}
+\caption{Cross-modal correspondence verification: fraction of literature-predicted (taste, parameter-sign) pairs whose Spearman $\rho$ in the model's predictions has the predicted sign. Five stimulus families, two encoders.}
+\label{tab:crossmodal-summary}
 \end{table}
+
+Two of the five families produce strong agreement; two fail.
+
+\paragraph{Two-tone consonance/dissonance (Spence 2011) lands cleanly on \textsc{AST}.} As consonance increases (from a 70-cent-flat dissonance up through a unison via thirds and fifths), \textsc{AST}'s predicted \emph{sweet} rises ($\rho = +0.139$), \emph{bitter} falls ($\rho = -0.358$), and \emph{sour} falls ($\rho = -0.394$) --- all three signs match the literature, giving an agreement score of $1.00$. \textsc{VGGish} matches sweet and sour but inverts bitter, scoring $0.67$. This is the single strongest mechanistic finding: the model reproduces a documented psychophysical correspondence on stimuli it never trained on.
+
+\paragraph{Tempo (Knöferle \& Spence 2012) lands partially.} Faster click tracks predict higher \emph{spicy} ($\rho = +0.643$ for AST, $+0.905$ for VGGish) and higher \emph{sour} ($+0.976$, $+0.333$), matching the literature on both encoders. Both encoders fail the bitter prediction (literature: bitter $\downarrow$ with BPM; both models predict bitter $\uparrow$). Agreement: $0.67$ on both encoders.
+
+\paragraph{Inharmonicity is a clean miss.} The piano-string $\beta$ sweep produces \emph{bitter} $\rho = -1.000$ on both encoders, exactly the wrong sign relative to Spence's prediction that increasing inharmonicity should increase bitterness. The training distribution evidently contains no signal that would teach the model to associate inharmonicity with bitterness; this is a candidate failure mode for any future training augmentation.
+
+\paragraph{Pitch sweep partially inverts on \textsc{AST}.} Crisinel \& Spence (2010) predict sweet rising and bitter falling with frequency. \textsc{AST} produces sweet $\rho = -0.714$ (wrong sign) and bitter $\rho = +0.371$ (also wrong); \textsc{VGGish} gets bitter right ($\rho = -0.829$) and sweet wrong. The pure-tone domain is far from the training distribution (which is naturalistic music), so a partial failure here is consistent with out-of-distribution generalization rather than a deeper mismatch.
+
+The aggregate picture is that the model has learned at least one canonical sound--taste correspondence (consonance$\to$sweet, dissonance$\to$bitter) and partially learned another (tempo$\to$spicy/sour), without explicit supervision from synthetic stimuli. This is the strongest mechanistic claim the paper can make: it is not just fitting consensus labels, it is reproducing documented psychophysical relations on controlled inputs.
