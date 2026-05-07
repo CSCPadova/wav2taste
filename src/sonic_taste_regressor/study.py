@@ -1195,7 +1195,9 @@ def run_saliency(args: argparse.Namespace) -> None:
         hidden=cfg.get("hidden", 256),
         dropout=cfg.get("dropout", 0.2),
     ).to(device)
-    model.load_state_dict(state["state_dict"])
+    # Frozen-encoder training only persists the head's parameters; the encoder
+    # is rebuilt fresh from its pretrained checkpoint via build_encoder above.
+    model.load_state_dict(state["state_dict"], strict=False)
     model.eval()
 
     from sonic_taste_regressor.data import TasteDataset
@@ -1308,7 +1310,9 @@ def run_crossmodal_verify(args: argparse.Namespace) -> None:
         hidden=cfg.get("hidden", 256),
         dropout=cfg.get("dropout", 0.2),
     ).to(device)
-    model.load_state_dict(state["state_dict"])
+    # Frozen-encoder training only persists the head's parameters; the encoder
+    # is rebuilt fresh from its pretrained checkpoint via build_encoder above.
+    model.load_state_dict(state["state_dict"], strict=False)
     model.eval()
 
     sr = encoder.sample_rate
