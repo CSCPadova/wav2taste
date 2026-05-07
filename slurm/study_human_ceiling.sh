@@ -20,10 +20,15 @@ uv sync --no-cache
 
 echo "[$(date -Is)] running human-ceiling on $(hostname)"
 
+AST_PRED="$NFS/runs/ast_paper_core/test_predictions.npz"
+[[ -f "$AST_PRED" ]] || AST_PRED="$NFS/runs/ast/test_predictions.npz"
+VGGISH_PRED="$NFS/runs/vggish_paper_core/test_predictions.npz"
+[[ -f "$VGGISH_PRED" ]] || VGGISH_PRED="$NFS/runs/vggish/test_predictions.npz"
+
 uv run sonic-taste-study human-ceiling \
     --predictions \
-        "$NFS/runs/ast_paper_core/test_predictions.npz" \
-        "$NFS/runs/vggish_paper_core/test_predictions.npz" \
+        "$AST_PRED" \
+        "$VGGISH_PRED" \
         "$NFS/runs/sota/test_predictions.npz" \
         "$NFS/runs/fusion_ast_vggish/test_predictions.npz" \
     --labels ast vggish sota fusion \
