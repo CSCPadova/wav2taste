@@ -31,8 +31,7 @@ export TRANSFORMERS_CACHE=$HF_HUB_CACHE
 export TORCH_HOME=$NFS/torch_cache
 export SONIC_DATASET_DIR=$NFS/dataset_audio
 
-REPO_DIR=${REPO_DIR:-$(cd "$(dirname "$0")/.." && pwd)}
-cd "$REPO_DIR"
+cd "${SLURM_SUBMIT_DIR:-/home/spanio/jobs/sonic-taste-regressor}"
 uv sync --all-groups --no-cache
 
 echo "[$(date -Is)] running ast-scratch on $(hostname)"
