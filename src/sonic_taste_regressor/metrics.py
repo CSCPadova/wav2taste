@@ -76,7 +76,8 @@ def per_column_metrics(
         m = mask[:, i].astype(bool)
         n = int(m.sum())
         if n < 2:
-            out[col] = {"n": n, "pearson_r": float("nan"), "mae": float("nan"), "rmse": float("nan")}
+            out[col] = {"n": n, "pearson_r": float("nan"), "spearman_r": float("nan"),
+                        "mae": float("nan"), "rmse": float("nan")}
             continue
         p, t = pred[m, i], target[m, i]
         mae = float(np.abs(p - t).mean())

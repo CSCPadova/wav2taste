@@ -1189,10 +1189,8 @@ def run_saliency(args: argparse.Namespace) -> None:
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
 
     encoder = ASTEncoder().to(device)
-    head_dim = encoder.embedding_dim
     model = TasteRegressor(
         encoder=encoder,
-        embedding_dim=head_dim,
         n_outputs=len(target_names),
         hidden=cfg.get("hidden", 256),
         dropout=cfg.get("dropout", 0.2),
@@ -1306,7 +1304,6 @@ def run_crossmodal_verify(args: argparse.Namespace) -> None:
     encoder.freeze()
     model = TasteRegressor(
         encoder=encoder,
-        embedding_dim=encoder.embedding_dim,
         n_outputs=len(target_names),
         hidden=cfg.get("hidden", 256),
         dropout=cfg.get("dropout", 0.2),
