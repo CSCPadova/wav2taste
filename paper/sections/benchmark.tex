@@ -1,7 +1,7 @@
-\section{Frozen-Encoder Benchmark}
+\section{Encoder Search Under a Shared MLP Head}
 \label{sec:headline}
 
-Table~\ref{tab:headline} reports test-set Pearson $r$, MAE, and RMSE averaged across the five tastes for all nine ablation encoders and the prior five-head AST reference (\textsc{ast-5head-ref}, the previous baseline on this dataset). Six of the nine ablations beat \textsc{ast-5head-ref} on macro-average correlation, and \emph{all nine}, including the \textsc{MFCC} DSP floor, beat it on both error metrics. The two strongest encoders are \textsc{AST} ($r=0.674$) and \textsc{VGGish} ($r=0.671$), which are statistically tied on the aggregate.
+Table~\ref{tab:headline} reports the first-stage model search over frozen encoders under a single shared MLP head. Its role is to narrow the candidate set before head selection, adaptation, and fusion. Six of the nine ablations beat \textsc{ast-5head-ref} on macro-average correlation, and \emph{all nine}, including the \textsc{MFCC} DSP floor, beat it on both error metrics. The two strongest encoders are \textsc{AST} ($r=0.674$) and \textsc{VGGish} ($r=0.671$), which are statistically tied on the aggregate.
 
 \begin{table}[h]
 \centering
@@ -49,14 +49,14 @@ Method & sweet & bitter & salty & sour & spicy \\
 \emph{inter-rater r (valentina)} & 0.653 & 0.556 & 0.487 & 0.708 & 0.611 \\
 \bottomrule
 \end{tabular}
-\caption{Per-target test Pearson $r$. Test $n=40$ for the four common tastes and $n=20$ for \emph{spicy}. The bottom row shows the leave-one-out inter-rater $r$ on the real-music portion of the test set (Section~\ref{sec:ceiling}); the model rows above this line should be read against this ceiling, not against $1.0$. The two top encoders win on disjoint tastes, motivating the late-fusion analysis.}
+\caption{Per-target test Pearson $r$. Test $n=40$ for the four common tastes and $n=20$ for \emph{spicy}. The bottom row shows the leave-one-out inter-rater $r$ on the \emph{valentina} real-music subset only; it is included as a real-music anchor, not as a direct comparator for the mixed-source rows above. Source-matched ceiling comparisons are reported in Section~\ref{sec:source}. The two top encoders win on disjoint tastes, motivating head search and late fusion.}
 \label{tab:per-target}
 \end{table}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/F2_benchmark.pdf}
-\caption{Heatmap of test Pearson $r$ from Table~\ref{tab:per-target}, with the per-column maximum outlined. The disjoint dominance of \textsc{AST} (\emph{salty}, \emph{sour}) and \textsc{VGGish} (\emph{sweet}, \emph{bitter}, \emph{spicy}) is visually unambiguous. The valentina inter-rater $r$ ceilings are annotated below the x-axis; almost all \textsc{AST} and \textsc{VGGish} cells exceed their respective ceilings, while \textsc{Omar-RQ} produces the lone deep-blue cell at \emph{spicy} ($r = -0.57$).}
+\caption{Heatmap of test Pearson $r$ from Table~\ref{tab:per-target}, with the per-column maximum outlined. The disjoint dominance of \textsc{AST} (\emph{salty}, \emph{sour}) and \textsc{VGGish} (\emph{sweet}, \emph{bitter}, \emph{spicy}) is visually unambiguous. The valentina inter-rater $r$ ceilings are annotated below the x-axis only as a real-music reference; direct source-matched ceiling claims are deferred to Section~\ref{sec:source}. \textsc{Omar-RQ} still produces the lone deep-blue cell at \emph{spicy} ($r = -0.57$).}
 \label{fig:benchmark}
 \end{figure}
 

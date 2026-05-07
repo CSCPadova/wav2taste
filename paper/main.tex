@@ -59,9 +59,9 @@
 }
 
 % --- Title metadata -------------------------------------------------------
-\title{\bfseries\sffamily\color{accent}Learning Taste from Audio:\\[2pt]
-       \large Transfer, Robustness, Mechanism, and Domain Shift\\
-              in Sonic Taste Regression}
+\title{\bfseries\sffamily\color{accent}Predicting Taste from Audio:\\[2pt]
+    \large Model Search, Generalization, and Mechanistic Analysis\\
+        for Sonic Taste Regression}
 \author{Matteo Spanio}
 \date{}
 
@@ -70,7 +70,7 @@
 \maketitle
 
 \begin{abstract}
-Humans reliably associate sound with chemical-sense concepts such as sweetness, bitterness, sourness, saltiness, and spiciness, yet contemporary multimodal learning pipelines rarely model these dimensions explicitly. We introduce a frozen-encoder benchmark for sonic taste regression and use it to compare nine pretrained audio backbones --- spanning DSP features, small CNNs, large transformers, audio-text models, music self-supervision, speech self-supervision, audio-event tagging, and neural codecs --- under a single multi-task MLP head that predicts five taste intensities (\emph{sweet}, \emph{bitter}, \emph{salty}, \emph{sour}, \emph{spicy}). On a held-out test set composed of real and generated music, this simple architecture beats a prior five-head AST baseline on every aggregate metric. The smallest pretrained backbone in the suite (\textsc{VGGish}, 72M parameters) ties the largest (\textsc{AST}, 86M) on macro-average correlation while winning on different taste dimensions, suggesting representation complementarity rather than scale dominance. We extend the benchmark with eleven analyses --- seed stability, k-fold cross-validation, label-shuffle permutation tests, single-task versus multi-task learning, source-aware generalization, adaptation regimes, late encoder fusion, sparse-target failure analysis, comparison to inter-rater human ceilings, mechanistic probing (psychoacoustic features, CKA, integrated gradients, cross-modal correspondence on synthetic stimuli), and a downstream retrieval-by-taste-profile demonstration --- to characterize \emph{why} the gain appears, \emph{where} it is stable, \emph{how} it relates to human label noise, and \emph{which} encoder families fail. The full benchmark and study suite is released as a reproducible repository.
+Humans reliably associate sound with sweetness, bitterness, sourness, saltiness, and spiciness, but contemporary audio models are rarely evaluated on whether they recover these perceptual dimensions. We study sonic taste regression as a model-selection and analysis problem: which audio representation predicts the five taste intensities most accurately, which head or adaptation regime improves it, and what acoustic structure the resulting model is using. Across nine pretrained audio encoders, five head variants, three adaptation regimes, and late fusion, the strongest tested overall system is an \textsc{AST}+\textsc{VGGish} fusion model ($r=0.736$ macro Pearson on the held-out test set), while the strongest single-backbone model is \textsc{AST}+GP ($r=0.716$). Source-aware evaluation against inter-rater ceilings shows that generated-music labels are much noisier than real-music labels, and that fusion is the most consistent configuration across both sources. Mechanistic analyses --- psychoacoustic probes, CKA, integrated-gradients saliency on AST mel-spectrograms, and synthetic-stimulus verification --- suggest that successful models rely mostly on spectral cues, that \textsc{AST} and \textsc{VGGish} encode complementary structure, and that pitch / inharmonicity relations remain poorly captured. The result is a model-centric study of what sonic taste prediction can already recover, what still fails, and which experiments are still needed to close the remaining gaps.
 \end{abstract}
 
 \vspace{0.6em}
@@ -88,11 +88,12 @@ Humans reliably associate sound with chemical-sense concepts such as sweetness, 
 \input{sections/fusion}
 \input{sections/imbalance}
 \input{sections/mechanistic}
-\input{sections/retrieval}
+\input{sections/limitations}
 \input{sections/conclusion}
 
 \appendix
 \input{sections/appendix}
+\input{sections/retrieval}
 
 \bibliographystyle{plainnat}
 \bibliography{references}

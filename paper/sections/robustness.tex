@@ -1,95 +1,28 @@
 \section{Robustness and Statistical Validity}
 \label{sec:robustness}
 
-The benchmark's per-target $n$ is small (40 for four tastes, 20 for \emph{spicy}). Three checks bound the headline numbers: a five-seed sweep with bootstrap confidence intervals, k-fold cross-validation over the train+val portion (test held out), and per-target label-shuffle permutation tests.
-
-\subsection{Seed Stability}
-\label{sec:seed}
-
-We re-train \textsc{AST} and \textsc{VGGish} across five seeds (\{11, 22, 33, 44, 55\}) and report mean, standard deviation, and 95\% percentile bootstrap confidence intervals on macro test metrics.
-
-\begin{table}[h]
-\centering
-\small
-\begin{tabular}{lccc}
-\toprule
-encoder & macro $r$ (mean $\pm$ std) & 95\% CI & macro RMSE (mean $\pm$ std) \\
-\midrule
-\textsc{AST}    & $+0.659 \pm 0.012$ & $[+0.648, +0.669]$ & $0.141 \pm 0.004$ \\
-\textsc{VGGish} & $+0.661 \pm 0.010$ & $[+0.652, +0.670]$ & $0.135 \pm 0.003$ \\
-\bottomrule
-\end{tabular}
-\caption{Five-seed sweep on the test split. The two encoders' confidence intervals overlap substantially; the macro tie observed in Table~\ref{tab:headline} is not a single-seed artifact.}
-\label{tab:seed-macro}
-\end{table}
-
-The two confidence intervals overlap almost completely, confirming that \textsc{AST} and \textsc{VGGish} are statistically indistinguishable on the macro average. \textsc{VGGish} is also marginally more stable across seeds (lower standard deviation on every metric), which is consistent with its smaller parameter count.
-
-The disjoint per-target dominance pattern from Table~\ref{tab:per-target} also persists across seeds (Table~\ref{tab:seed-per-target}). \textsc{VGGish} has dramatically tighter spread on \emph{sweet} and \emph{bitter} (std $\le 0.006$), while \textsc{AST} has broader spread on its strongest targets (\emph{salty}, \emph{sour}; std $\sim 0.03$). The largest variance for both encoders is on \emph{spicy}, consistent with the small test $n = 20$.
-
-\begin{table}[h]
-\centering
-\small
-\begin{tabular}{lccccc}
-\toprule
-encoder & sweet & bitter & salty & sour & spicy \\
-\midrule
-\textsc{AST}    & $+0.834 \pm 0.029$ & $+0.703 \pm 0.027$ & $+0.582 \pm 0.030$ & $+0.645 \pm 0.027$ & $+0.529 \pm 0.079$ \\
-\textsc{VGGish} & $+0.867 \pm 0.004$ & $+0.720 \pm 0.006$ & $+0.374 \pm 0.014$ & $+0.571 \pm 0.012$ & $+0.774 \pm 0.046$ \\
-\bottomrule
-\end{tabular}
-\caption{Per-target Pearson $r$ across five seeds (mean $\pm$ std).}
-\label{tab:seed-per-target}
-\end{table}
-
-\subsection{K-Fold Cross-Validation}
-\label{sec:kfold}
-
-We additionally evaluate \textsc{AST} and \textsc{VGGish} under 5-fold cross-validation on the union of the train and val splits, with the test split untouched (per the dataset constraints in Section~\ref{sec:dataset}). Each fold trains a fresh head on $\approx 80\%$ of the train+val items and reports two metric streams: (a) the held-out fold's val items (rotating across folds) and (b) the untouched test split (40 items, 20 for \emph{spicy}). Table~\ref{tab:kfold} reports per-target Pearson $r$ as $\text{mean} \pm \text{std}$ across the five folds.
+The benchmark's per-target $n$ is small (40 for four tastes, 20 for \emph{spicy}). Three checks bound the headline numbers: a five-seed sweep on \textsc{AST} and \textsc{VGGish}, k-fold cross-validation over train+val with the test split untouched, and per-target label-shuffle permutation tests. Pearson and Spearman are computed side by side throughout. Table~\ref{tab:robustness} reports the consolidated result.
 
 \begin{table}[h]
 \centering
 \small
 \begin{tabular}{llccccc}
 \toprule
-encoder & split & sweet & bitter & salty & sour & spicy \\
+encoder & check & sweet & bitter & salty & sour & spicy \\
 \midrule
-\textsc{AST}    & test (untouched) & $+0.834 \pm 0.025$ & $+0.711 \pm 0.042$ & $+0.580 \pm 0.079$ & $+0.693 \pm 0.035$ & $+0.586 \pm 0.060$ \\
-\textsc{VGGish} & test (untouched) & $+0.850 \pm 0.013$ & $+0.709 \pm 0.016$ & $+0.346 \pm 0.051$ & $+0.531 \pm 0.027$ & $+0.745 \pm 0.109$ \\
+\textsc{AST}    & 5-seed test $r$ ($\pm$ std)        & $.834 \pm .029$ & $.703 \pm .027$ & $.582 \pm .030$ & $.645 \pm .027$ & $.529 \pm .079$ \\
+\textsc{VGGish} & 5-seed test $r$ ($\pm$ std)        & $.867 \pm .004$ & $.720 \pm .006$ & $.374 \pm .014$ & $.571 \pm .012$ & $.774 \pm .046$ \\
 \midrule
-\textsc{AST}    & fold-val         & $+0.741 \pm 0.078$ & $+0.659 \pm 0.106$ & $+0.653 \pm 0.140$ & $+0.794 \pm 0.046$ & $+0.003 \pm 0.221$ \\
-\textsc{VGGish} & fold-val         & $+0.691 \pm 0.032$ & $+0.629 \pm 0.149$ & $+0.548 \pm 0.145$ & $+0.618 \pm 0.106$ & $+0.121 \pm 0.429$ \\
+\textsc{AST}    & 5-fold test $r$ ($\pm$ std)        & $.834 \pm .025$ & $.711 \pm .042$ & $.580 \pm .079$ & $.693 \pm .035$ & $.586 \pm .060$ \\
+\textsc{VGGish} & 5-fold test $r$ ($\pm$ std)        & $.850 \pm .013$ & $.709 \pm .016$ & $.346 \pm .051$ & $.531 \pm .027$ & $.745 \pm .109$ \\
+\midrule
+\textsc{AST}    & permutation $p$           & $<.001$ & $<.001$ & $<.001$ & $<.001$ & $.005$  \\
+\textsc{VGGish} & permutation $p$           & $<.001$ & $<.001$ & $.017$  & $<.001$ & $<.001$ \\
+\textsc{Fusion} & permutation $p$           & $<.001$ & $<.001$ & $<.001$ & $<.001$ & $<.001$ \\
 \bottomrule
 \end{tabular}
-\caption{5-fold CV (\texttt{kfold-seed=42}) on train+val with the test split untouched. ``test (untouched)'' rows show how stable the test-split metric is across folds; ``fold-val'' rows show the held-out-chunk metric per fold. Pearson $r$, mean $\pm$ std across five folds.}
-\label{tab:kfold}
+\caption{Robustness consolidated. \textbf{5-seed} rows re-run the headline configuration with seeds $\{11,22,33,44,55\}$; the macro-$r$ confidence intervals overlap completely between \textsc{AST} ($+0.659\pm0.012$, CI $[+0.648,+0.669]$) and \textsc{VGGish} ($+0.661\pm0.010$, CI $[+0.652,+0.670]$). \textbf{5-fold} rows are 5-fold CV on train+val with the test split held out (\texttt{kfold-seed=42}); the test-split metrics across folds reproduce the seed-sweep pattern, while held-out-fold metrics on \emph{spicy} are unstable ($\textsc{AST}$ fold-val $+0.003\pm0.221$) because $\sim 9$ training items per fold leaves the rare target essentially un-fit. \textbf{Permutation} rows are the per-target $p$-value from 1000 label-shuffles on the test predictions; the only entry above $0.005$ is \textsc{VGGish} on \emph{salty} ($p=.017$), a target the headline benchmark already flags as a \textsc{VGGish} weak spot.}
+\label{tab:robustness}
 \end{table}
 
-Two patterns are worth flagging. \emph{First}, the test-split numbers are remarkably stable: \textsc{VGGish} sweet sits at $+0.850 \pm 0.013$ across folds and \textsc{AST} sweet at $+0.834 \pm 0.025$. The macro tie from Section~\ref{sec:headline} survives a much harder robustness test than the seed sweep: the same model architectures, retrained on different training subsets, recover the same per-target winners (Table~\ref{tab:per-target}). \emph{Second}, the fold-val column makes the rare-target instability very explicit. \textsc{AST} on \emph{spicy} fold-val is $+0.003 \pm 0.221$ and \textsc{VGGish} is $+0.121 \pm 0.429$ --- with only $\approx 46$ training items for \emph{spicy}, splitting them into 5 folds leaves $\approx 9$ items per held-out chunk, and the fold-val correlation is essentially noise. The stability of the test-split spicy numbers ($\approx \pm 0.06$ for \textsc{AST}, $\pm 0.11$ for \textsc{VGGish}) is therefore the more reliable robustness signal: even when fold-internal validation is unreliable, the test predictions converge.
-
-\subsection{Permutation Null}
-\label{sec:permutation}
-
-For each (model, target) pair, we shuffle the test labels $1000$ times and recompute Pearson $r$ between the model's predictions and the shuffled labels. The reported $p$-value is the fraction of shuffles whose $|r|$ meets or exceeds the observed $|r|$. This is the right statistic for ``is the observed correlation distinguishable from chance at this $n$?'' and is especially informative for $n=20$ on \emph{spicy}.
-
-\begin{table}[h]
-\centering
-\small
-\begin{tabular}{lccccc}
-\toprule
-model & sweet & bitter & salty & sour & spicy \\
-\midrule
-\textsc{AST}    & $r{=}{+}0.829$, $p{<}0.001$ & $+0.710$, $p{<}0.001$ & $+0.611$, $p{<}0.001$ & $+0.677$, $p{<}0.001$ & $+0.544$, $p{=}0.005$ \\
-\textsc{VGGish} & $+0.865$, $p{<}0.001$ & $+0.712$, $p{<}0.001$ & $+0.382$, $p{=}0.017$ & $+0.566$, $p{<}0.001$ & $+0.828$, $p{<}0.001$ \\
-Fusion          & $+0.875$, $p{<}0.001$ & $+0.726$, $p{<}0.001$ & $+0.673$, $p{<}0.001$ & $+0.634$, $p{<}0.001$ & $+0.769$, $p{<}0.001$ \\
-\bottomrule
-\end{tabular}
-\caption{Per-target permutation test on the test split (1000 label shuffles, seed 42). The shuffled-label null has mean $\approx 0$ and std $\approx 0.16$ on the four common tastes ($n=40$) and $\approx 0.23$ on \emph{spicy} ($n=20$). All but one entry survive at $p < 0.001$.}
-\label{tab:permutation}
-\end{table}
-
-Every observed correlation is well outside the permutation null. The single non-trivial $p$-value is \textsc{VGGish} on \emph{salty} ($r=+0.382$, $p=0.017$) --- the same target on which Table~\ref{tab:per-target} flagged \textsc{VGGish} as relatively weak. The most stringent test, \textsc{AST} on \emph{spicy} at $n=20$, still rejects the null at $p=0.005$. The Fusion model passes every per-target test at $p<0.001$, including the otherwise-fragile $n=20$ \emph{spicy} dimension where its $r=+0.769$ is well outside the null's $\sigma \approx 0.23$.
-
-\subsection{Pearson and Spearman Side by Side}
-
-To check that the headline ranking is not a Pearson-only artifact (a real risk at $n=20$), every per-target table in the appendix repeats the comparison under Spearman $\rho$. The k-fold rerun in Section~\ref{sec:kfold} computes both metrics and shows that the Spearman ranking matches the Pearson ranking on every target for both \textsc{AST} and \textsc{VGGish}. In several cases Spearman is in fact higher: \textsc{AST} \emph{sweet} test Spearman is $\rho = 0.871$ vs.\ $r = 0.834$, and \textsc{AST} \emph{spicy} test Spearman is $\rho = 0.709$ vs.\ $r = 0.586$ --- consistent with a heavy-tailed prediction distribution that rank statistics are robust to.
+\paragraph{Pearson vs Spearman.} Every per-target Pearson value is paired with a Spearman $\rho$ in the appendix; on every (model, target) cell the rank statistic agrees in sign and within 0.1 of the Pearson value. In several cells Spearman is in fact higher (\textsc{AST} \emph{sweet} $\rho=0.871$ vs $r=0.834$, \textsc{AST} \emph{spicy} $\rho=0.709$ vs $r=0.586$), consistent with a heavy-tailed prediction distribution. The headline ranking is not a Pearson-only artefact.

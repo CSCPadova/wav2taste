@@ -34,9 +34,10 @@ export TORCH_HOME=$NFS/torch_cache
 export SONIC_DATASET_DIR=$NFS/dataset_audio
 mkdir -p "$HF_HUB_CACHE" "$HF_DATASETS_CACHE" "$TORCH_HOME"
 
-cd /home/spanio/jobs/sonic-taste-regressor
+REPO_DIR=${REPO_DIR:-$(cd "$(dirname "$0")/.." && pwd)}
+cd "$REPO_DIR"
 
-uv sync --no-cache
+uv sync --all-groups --no-cache
 
 echo "[$(date -Is)] layered-caching encoder=$ENCODER on $(hostname)"
 nvidia-smi || true

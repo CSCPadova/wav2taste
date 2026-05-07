@@ -1,7 +1,7 @@
 \section{Late Fusion}
 \label{sec:fusion}
 
-The disjoint per-target wins between \textsc{AST} and \textsc{VGGish} (Tables~\ref{tab:per-target}, \ref{tab:seed-per-target}) suggest the two backbones encode different aspects of the audio--taste mapping. We test that hypothesis directly with a gated late-fusion regressor: each encoder produces its own clip-level embedding, and a learned gating MLP weights the two embeddings before feeding them into the shared MLP head. Both encoder caches are reused; only the fusion head is trained. Section~\ref{sec:cka} provides an independent representational test: pairwise CKA between AST and VGGish on the test embeddings.
+The disjoint per-target wins between \textsc{AST} and \textsc{VGGish} (Table~\ref{tab:per-target}; persistent across the five-seed sweep in Section~\ref{sec:robustness}) suggest the two backbones encode different aspects of the audio--taste mapping. We test that hypothesis directly with a gated late-fusion regressor: each encoder produces its own clip-level embedding, and a learned gating MLP weights the two embeddings before feeding them into the shared MLP head. Both encoder caches are reused; only the fusion head is trained. Section~\ref{sec:cka} provides an independent representational test: pairwise CKA between AST and VGGish on the test embeddings.
 
 \begin{table}[h]
 \centering
@@ -43,7 +43,7 @@ configuration & sweet & bitter & salty & sour & spicy & macro $r$ \\
 \label{tab:single-vs-multi}
 \end{table}
 
-The macro-average gap (single-task $+0.703$ vs multi-task $+0.674$) is not statistically significant on a paired bootstrap of the test items (Section~\ref{sec:significance}, $\Delta = -0.029$, $p = 0.146$). The interesting structure is in the per-target deltas: single-task gains significantly on \emph{sour} ($\Delta = +0.053$, $p = 0.036$), but \emph{loses} significantly on \emph{spicy} ($\Delta = -0.176$, $p = 0.014$). With only $\approx 46$ training samples for \emph{spicy}, sharing a head with the four denser tastes acts as an inductive bias that an isolated head cannot recover.
+The macro-average gap (single-task $+0.703$ vs multi-task $+0.674$) is not statistically significant on a paired bootstrap of the test items (Section~\ref{sec:significance}, $\Delta = -0.029$, $p = 0.146$). The interesting structure is in the per-target deltas: the multi-task head gains significantly on \emph{sour} ($\Delta = +0.053$, $p = 0.036$), but loses significantly on \emph{spicy} ($\Delta = -0.176$, $p = 0.014$). This asymmetry matches the label structure from Section~\ref{sec:dataset}. Bitter--sour and salty--sour have substantial paired support in train, so a shared head can borrow useful structure for \emph{sour}. \emph{Spicy}, by contrast, has almost no cross-target overlap in train (18 sweet--spicy pairs, 2 salty--spicy, 2 sour--spicy, 0 bitter--spicy), so the isolated spicy head wins on the rare target precisely because there is almost no reliable multi-task structure to share.
 
 \subsection{Paired Bootstrap Significance}
 \label{sec:significance}

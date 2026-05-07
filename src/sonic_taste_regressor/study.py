@@ -412,6 +412,56 @@ def multi_cache_collate(batch: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _build_fused_cache(
+    caches: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Concatenate per-encoder embeddings into a single cache-shaped dict.
+
+    The result has the same shape as a regular per-encoder cache, so
+    :func:`_train_head_variant` and :func:`_fit_predict_nonparametric` can be
+    reused unchanged for fusion-with-heads experiments. Items present in every
+    contributing cache are kept; rows missing from any encoder are dropped.
+    """
+    encoder_names = list(caches)
+    if not encoder_names:
+        raise ValueError("at least one encoder cache is required")
+
+    split_index: dict[str, list[str]] = {}
+    keep_ids: set[str] = set()
+    for split in ("train", "val", "test"):
+        per_encoder = [list(caches[name]["split_index"][split]) for name in encoder_names]
+        common_set: set[str] = set(per_encoder[0])
+        for ids in per_encoder[1:]:
+            common_set &= set(ids)
+        # Preserve the first encoder's order so behavior matches MultiCacheDataset.
+        ordered = [sid for sid in per_encoder[0] if sid in common_set]
+        split_index[split] = ordered
+        keep_ids.update(ordered)
+
+    embeddings: dict[str, Tensor] = {}
+    targets: dict[str, Tensor] = {}
+    masks: dict[str, Tensor] = {}
+    for sid in keep_ids:
+        parts = [caches[name]["embeddings"][sid].detach().clone() for name in encoder_names]
+        embeddings[sid] = torch.cat(parts, dim=-1)
+        first = caches[encoder_names[0]]
+        targets[sid] = first["targets"][sid]
+        masks[sid] = first["masks"][sid]
+
+    embedding_dim = sum(int(caches[name]["meta"]["embedding_dim"]) for name in encoder_names)
+    return {
+        "embeddings": embeddings,
+        "targets": targets,
+        "masks": masks,
+        "split_index": split_index,
+        "meta": {
+            "encoders": encoder_names,
+            "embedding_dim": embedding_dim,
+            "n_items": len(keep_ids),
+        },
+    }
+
+
 class GatedFusionRegressor(nn.Module):
     def __init__(self, input_dims: dict[str, int], hidden: int, dropout: float, n_outputs: int) -> None:
         super().__init__()
@@ -1173,8 +1223,18 @@ def _integrated_gradients(
     return ((input_tensor - baseline) * grads).detach()
 
 
+def _safe_artifact_stem(value: str) -> str:
+    return "".join(ch if ch.isalnum() or ch in {"-", "_"} else "_" for ch in value)
+
+
 def run_saliency(args: argparse.Namespace) -> None:
-    """Integrated gradients on the AST mel-spectrogram input, averaged per taste."""
+    """Integrated gradients on the AST mel-spectrogram input.
+
+    By default this averages saliency per taste over the first ``n_items`` in a
+    split. When ``--item-id`` is provided it instead exports a stimulus-specific
+    bundle: raw AST input features, predictions, targets, and one saliency map
+    per requested taste for that item.
+    """
     from sonic_taste_regressor.encoders.ast_encoder import ASTEncoder
     from sonic_taste_regressor.model import TasteRegressor
 
@@ -1213,11 +1273,97 @@ def run_saliency(args: argparse.Namespace) -> None:
     target_to_idx = {t: i for i, t in enumerate(target_names)}
     requested_targets = args.targets or list(target_names)
 
+    selected_sample: dict[str, Any] | None = None
+    if args.item_id is not None:
+        for i in range(len(ds)):
+            sample = ds[i]
+            if sample.id == args.item_id:
+                selected_sample = {"index": i, "sample": sample}
+                break
+        if selected_sample is None:
+            raise ValueError(f"item id {args.item_id!r} not found in split {args.split!r}")
+
     per_target_maps: dict[str, list[np.ndarray]] = {t: [] for t in requested_targets}
 
     def forward_from_features(input_features: Tensor) -> Tensor:
         emb = encoder.forward_with_input_features(input_features)
         return model.head(emb)
+
+    if selected_sample is not None:
+        sample = selected_sample["sample"]
+        wav = sample.audio.unsqueeze(0).to(device)
+        feats = encoder.preprocess_to_input_features(wav)
+        pred = forward_from_features(feats).detach().cpu().numpy().squeeze(0)
+        item_maps: dict[str, np.ndarray] = {}
+        for taste in requested_targets:
+            if not bool(sample.mask[TARGETS.index(taste)]):
+                continue
+            sal = _integrated_gradients(
+                forward_from_features,
+                feats,
+                target_idx=target_to_idx[taste],
+                steps=args.steps,
+            )
+            item_maps[taste] = sal.cpu().numpy().squeeze(0)
+
+        safe_id = _safe_artifact_stem(sample.id)
+        np.savez_compressed(
+            out / f"saliency_item_{safe_id}.npz",
+            item_id=np.asarray(sample.id),
+            index=np.asarray(selected_sample["index"]),
+            input_features=feats.detach().cpu().numpy().squeeze(0),
+            predictions=pred.astype(np.float32),
+            targets=sample.targets.cpu().numpy().astype(np.float32),
+            mask=sample.mask.cpu().numpy().astype(np.float32),
+            target_names=np.asarray(target_names, dtype=str),
+            **{f"saliency_{taste}": mp for taste, mp in item_maps.items()},
+        )
+
+        summary = {
+            "kind": "saliency",
+            "mode": "single_item",
+            "checkpoint": str(args.checkpoint),
+            "encoder": encoder_name,
+            "split": args.split,
+            "item_id": sample.id,
+            "item_index": int(selected_sample["index"]),
+            "targets": list(requested_targets),
+            "available_targets": sorted(item_maps),
+            "steps": args.steps,
+        }
+        (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+        try:
+            import matplotlib
+
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+
+            n_rows = 1 + len(item_maps)
+            fig, axes = plt.subplots(n_rows, 1, figsize=(10.0, 2.6 * n_rows))
+            if n_rows == 1:
+                axes = [axes]
+
+            feature_map = feats.detach().cpu().numpy().squeeze(0)
+            axes[0].imshow(feature_map, aspect="auto", origin="lower", cmap="magma")
+            axes[0].set_title(f"input features: {sample.id}")
+            axes[0].set_xlabel("time")
+            axes[0].set_ylabel("mel bin")
+
+            for ax, taste in zip(axes[1:], sorted(item_maps)):
+                ax.imshow(item_maps[taste], aspect="auto", origin="lower", cmap="coolwarm")
+                ax.set_title(f"saliency: {taste}")
+                ax.set_xlabel("time")
+                ax.set_ylabel("mel bin")
+
+            fig.tight_layout()
+            fig.savefig(out / f"saliency_item_{safe_id}.png", dpi=150)
+            plt.close(fig)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("single-item saliency figure not produced: %s", exc)
+
+        log.info("wrote %s", out / "summary.json")
+        return
 
     n_used = 0
     for i in range(min(len(ds), args.n_items)):
@@ -1961,6 +2107,384 @@ def run_head_ablation(args: argparse.Namespace) -> None:
     log.info("wrote %s", out / "summary.json")
 
 
+def run_fusion_head_ablation(args: argparse.Namespace) -> None:
+    """Cross-product head ablation on a fused multi-encoder cache.
+
+    Builds a single concatenated-feature cache from the listed encoders and
+    runs the same five-variant comparison as :func:`run_head_ablation`. This
+    fills the fusion column of the {backbone × head} matrix without retraining
+    the legacy gated fusion head per variant.
+    """
+    encoders = list(args.encoders)
+    out = args.output_dir or Path("runs") / ("fusion_" + "_".join(encoders) + "_head_ablation")
+    out.mkdir(parents=True, exist_ok=True)
+    target_names = tuple(args.targets)
+    device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+
+    caches = {name: load_cache(name, root=args.cache_root) for name in encoders}
+    cache = _build_fused_cache(caches)
+    log.info("fused cache: encoders=%s embedding_dim=%d n_items=%d",
+             encoders, cache["meta"]["embedding_dim"], cache["meta"]["n_items"])
+
+    variants = list(args.variants)
+    seeds = list(args.seeds)
+    runs: list[dict[str, Any]] = []
+    for variant in variants:
+        for seed in seeds:
+            run = _train_head_variant(
+                variant=variant,
+                cache=cache,
+                target_names=target_names,
+                seed=seed,
+                epochs=args.epochs,
+                batch_size=args.batch_size,
+                lr=args.lr,
+                weight_decay=args.weight_decay,
+                hidden=args.hidden,
+                dropout=args.dropout,
+                early_stop_patience=args.early_stop_patience,
+                device=device,
+            )
+            runs.append(run)
+            log.info("fusion variant=%s seed=%d macro r=%.4f", variant, seed,
+                     run["test_macro_metrics"]["pearson_r"])
+
+    summary_per_variant: dict[str, Any] = {}
+    for variant in variants:
+        variant_runs = [r for r in runs if r["variant"] == variant]
+        per_target_stats: dict[str, dict[str, dict[str, float]]] = {}
+        for target in target_names:
+            per_target_stats[target] = {}
+            for metric in METRIC_KEYS:
+                values = [float(r["test_metrics"][target][metric]) for r in variant_runs
+                          if not math.isnan(float(r["test_metrics"][target][metric]))]
+                per_target_stats[target][metric] = _stats(values) if values else {
+                    "mean": float("nan"), "std": float("nan"),
+                    "ci_low": float("nan"), "ci_high": float("nan"),
+                }
+        macro_stats: dict[str, dict[str, float]] = {}
+        for metric in METRIC_KEYS:
+            values = [float(r["test_macro_metrics"][metric]) for r in variant_runs]
+            macro_stats[metric] = _stats(values)
+        nll_values = [float(r["test_nll_macro"]) for r in variant_runs]
+        summary_per_variant[variant] = {
+            "n_seeds": len(variant_runs),
+            "test_macro_stats": macro_stats,
+            "test_metric_stats": per_target_stats,
+            "test_nll_macro_stats": _stats(nll_values),
+        }
+
+    summary = {
+        "kind": "fusion_head_ablation",
+        "encoders": encoders,
+        "target_names": list(target_names),
+        "variants": variants,
+        "seeds": seeds,
+        "config": {
+            "epochs": args.epochs, "batch_size": args.batch_size, "lr": args.lr,
+            "weight_decay": args.weight_decay, "hidden": args.hidden, "dropout": args.dropout,
+            "early_stop_patience": args.early_stop_patience,
+        },
+        "summary_per_variant": summary_per_variant,
+        "runs": runs,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+    lines = [f"# Fusion Head Ablation ({'+'.join(encoders)})", "",
+             f"Variants: {', '.join(variants)}  |  Seeds: {seeds}", "",
+             "## Macro Pearson r (mean ± std across seeds)", "",
+             "| variant | macro r | macro RMSE | macro NLL |",
+             "|---|---:|---:|---:|"]
+    for variant in variants:
+        s = summary_per_variant[variant]
+        r = s["test_macro_stats"]["pearson_r"]
+        rmse = s["test_macro_stats"]["rmse"]
+        nll = s["test_nll_macro_stats"]
+        lines.append(
+            f"| {variant} | {r['mean']:+.3f} ± {r['std']:.3f} | "
+            f"{rmse['mean']:.3f} ± {rmse['std']:.3f} | "
+            f"{nll['mean']:+.3f} ± {nll['std']:.3f} |"
+        )
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_head_knockout(args: argparse.Namespace) -> None:
+    """Per-(layer, head) knockout on AST + per-taste correlation drop on test.
+
+    Loads an AST checkpoint (encoder + trained MLP head). For each attention
+    head in each transformer layer, masks that head at inference and records
+    per-taste Pearson r on the test split. The (layer, head) cells whose
+    knockout drops the per-taste r the most are the ones that contribute most
+    to that taste's prediction.
+    """
+    from sonic_taste_regressor.encoders.ast_encoder import ASTEncoder
+    from sonic_taste_regressor.model import TasteRegressor
+
+    out = args.output_dir or Path("runs") / "ast_head_knockout"
+    out.mkdir(parents=True, exist_ok=True)
+    target_names = tuple(args.targets) if args.targets else TARGETS
+    device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+
+    encoder = ASTEncoder()
+    model = TasteRegressor(encoder=encoder, n_outputs=len(TARGETS)).to(device)
+    state = torch.load(args.checkpoint, map_location=device, weights_only=False)
+    sd = state.get("state_dict", state)
+    model.load_state_dict(sd, strict=False)
+    model.eval()
+    encoder = model.encoder  # alias
+    head = model.head
+
+    n_layers = encoder.num_attention_layers
+    n_heads = encoder.num_attention_heads
+    log.info("AST head-knockout grid: %d layers × %d heads = %d cells",
+             n_layers, n_heads, n_layers * n_heads)
+
+    ds = TasteDataset(args.split, sample_rate=encoder.sample_rate,
+                      max_seconds=args.max_seconds, dataset_id=args.dataset_id)
+    n_items = min(len(ds), args.n_items) if args.n_items > 0 else len(ds)
+
+    target_idx = target_indices(target_names)
+    ids: list[str] = []
+    targets_arr = np.zeros((n_items, len(target_names)), dtype=np.float64)
+    masks_arr = np.zeros((n_items, len(target_names)), dtype=np.float64)
+    feats_list: list[Tensor] = []
+    for i in range(n_items):
+        sample = ds[i]
+        ids.append(sample.id)
+        targets_arr[i] = sample.targets.cpu().numpy()[target_idx]
+        masks_arr[i] = sample.mask.cpu().numpy()[target_idx]
+        wav = sample.audio.unsqueeze(0).to(device)
+        with torch.no_grad():
+            feats_list.append(encoder.preprocess_to_input_features(wav).cpu())
+
+    @torch.no_grad()
+    def predict_with_mask(head_mask: Tensor | None) -> np.ndarray:
+        preds = np.zeros((n_items, len(target_names)), dtype=np.float64)
+        for i, feats in enumerate(feats_list):
+            emb = encoder.forward_with_input_features(
+                feats.to(device), head_mask=head_mask,
+            )
+            pred = head(emb).cpu().numpy().squeeze(0)
+            preds[i] = pred[target_idx]
+        return preds
+
+    # Baseline: no knockout.
+    baseline = predict_with_mask(None)
+    base_metrics = per_column_metrics(baseline, targets_arr, masks_arr,
+                                      target_names=target_names)
+    base_r = {t: float(base_metrics[t]["pearson_r"]) for t in target_names}
+    log.info("baseline per-target r: %s", base_r)
+
+    deltas = np.full((n_layers, n_heads, len(target_names)), np.nan)
+    for layer_idx in range(n_layers):
+        for head_idx in range(n_heads):
+            mask = torch.ones(n_layers, n_heads, device=device)
+            mask[layer_idx, head_idx] = 0.0
+            preds = predict_with_mask(mask)
+            metrics = per_column_metrics(preds, targets_arr, masks_arr,
+                                         target_names=target_names)
+            for j, t in enumerate(target_names):
+                r = float(metrics[t]["pearson_r"])
+                deltas[layer_idx, head_idx, j] = r - base_r[t]
+            if (layer_idx * n_heads + head_idx) % 24 == 0:
+                log.info("knockout L%d H%d: max |Δr|=%.4f",
+                         layer_idx, head_idx,
+                         float(np.nanmax(np.abs(deltas[layer_idx, head_idx]))))
+
+    np.savez_compressed(out / "head_knockout.npz",
+                        deltas=deltas.astype(np.float32),
+                        baseline_per_target=np.asarray(
+                            [base_r[t] for t in target_names], dtype=np.float32,
+                        ),
+                        target_names=np.asarray(list(target_names), dtype=str),
+                        item_ids=np.asarray(ids, dtype=str))
+
+    summary = {
+        "kind": "ast_head_knockout",
+        "checkpoint": str(args.checkpoint),
+        "split": args.split,
+        "n_items": n_items,
+        "n_layers": n_layers,
+        "n_heads": n_heads,
+        "target_names": list(target_names),
+        "baseline_per_target_r": base_r,
+        "top_drops_per_target": {
+            t: [
+                {"layer": int(layer_idx), "head": int(head_idx),
+                 "delta_r": float(deltas[layer_idx, head_idx, j])}
+                for layer_idx, head_idx in zip(*np.unravel_index(
+                    np.argsort(deltas[..., j].reshape(-1))[:args.top_k],
+                    (n_layers, n_heads),
+                ))
+            ]
+            for j, t in enumerate(target_names)
+        },
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_output_covariance(args: argparse.Namespace) -> None:
+    """Compare the 5×5 output covariance of model predictions to the ground-truth
+    covariance on the test split. Answers 'which cross-target structure has the
+    model recovered, and which is it missing?'
+    """
+    out = args.output_dir or Path("runs") / "output_covariance"
+    out.mkdir(parents=True, exist_ok=True)
+
+    bundle = np.load(args.predictions, allow_pickle=True)
+    pred = np.asarray(bundle["predictions"], dtype=np.float64)
+    targ = np.asarray(bundle["targets"], dtype=np.float64)
+    mask = np.asarray(bundle["masks"], dtype=np.float64)
+    target_names = list(bundle["target_names"]) if "target_names" in bundle else list(TARGETS)
+
+    n_targets = pred.shape[1]
+
+    def _masked_corr(x: np.ndarray, y: np.ndarray, mx: np.ndarray, my: np.ndarray) -> float:
+        m = mx * my
+        if m.sum() < 3:
+            return float("nan")
+        wx = (x * m).sum() / m.sum()
+        wy = (y * m).sum() / m.sum()
+        cov = ((x - wx) * (y - wy) * m).sum() / m.sum()
+        vx = (((x - wx) ** 2) * m).sum() / m.sum()
+        vy = (((y - wy) ** 2) * m).sum() / m.sum()
+        denom = math.sqrt(vx * vy)
+        return float(cov / denom) if denom > 0 else float("nan")
+
+    pred_cov = np.full((n_targets, n_targets), np.nan)
+    targ_cov = np.full((n_targets, n_targets), np.nan)
+    for i in range(n_targets):
+        for j in range(n_targets):
+            pred_cov[i, j] = _masked_corr(pred[:, i], pred[:, j], mask[:, i], mask[:, j])
+            targ_cov[i, j] = _masked_corr(targ[:, i], targ[:, j], mask[:, i], mask[:, j])
+    diff = pred_cov - targ_cov
+
+    np.savez_compressed(out / "covariance.npz",
+                        prediction_corr=pred_cov.astype(np.float32),
+                        target_corr=targ_cov.astype(np.float32),
+                        diff=diff.astype(np.float32),
+                        target_names=np.asarray(target_names, dtype=str))
+
+    summary = {
+        "kind": "output_covariance",
+        "predictions": str(args.predictions),
+        "target_names": list(target_names),
+        "prediction_corr": {a: {b: float(pred_cov[i, j]) for j, b in enumerate(target_names)}
+                             for i, a in enumerate(target_names)},
+        "target_corr": {a: {b: float(targ_cov[i, j]) for j, b in enumerate(target_names)}
+                         for i, a in enumerate(target_names)},
+        "max_off_diag_abs_diff": float(np.nanmax(
+            np.abs(diff[~np.eye(n_targets, dtype=bool)])
+        )),
+        "mean_off_diag_abs_diff": float(np.nanmean(
+            np.abs(diff[~np.eye(n_targets, dtype=bool)])
+        )),
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_scaling(args: argparse.Namespace) -> None:
+    """Train-size scaling curve: subsample train set at multiple fractions,
+    train an MLP head, evaluate test split. Repeats over multiple seeds at
+    each fraction. Supports a single encoder cache or a fused multi-encoder
+    cache (concatenated).
+    """
+    out = args.output_dir or Path("runs") / ("scaling_" + "_".join(args.encoders))
+    out.mkdir(parents=True, exist_ok=True)
+    target_names = tuple(args.targets)
+    device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+
+    encoders = list(args.encoders)
+    if len(encoders) == 1:
+        cache = load_cache(encoders[0], root=args.cache_root)
+    else:
+        caches = {name: load_cache(name, root=args.cache_root) for name in encoders}
+        cache = _build_fused_cache(caches)
+    log.info("scaling cache: encoders=%s embedding_dim=%d", encoders, cache["meta"]["embedding_dim"])
+
+    fractions = list(args.fractions)
+    seeds = list(args.seeds)
+    full_train_ids = list(cache["split_index"]["train"])
+    n_full = len(full_train_ids)
+    runs: list[dict[str, Any]] = []
+    for fraction in fractions:
+        n_use = max(1, int(round(fraction * n_full)))
+        for seed in seeds:
+            rng = np.random.default_rng(seed * 1000 + int(fraction * 100))
+            chosen = sorted(rng.choice(n_full, size=n_use, replace=False).tolist())
+            chosen_ids = [full_train_ids[i] for i in chosen]
+            sub_cache = {
+                "embeddings": cache["embeddings"],
+                "targets": cache["targets"],
+                "masks": cache["masks"],
+                "split_index": {
+                    "train": chosen_ids,
+                    "val": cache["split_index"]["val"],
+                    "test": cache["split_index"]["test"],
+                },
+                "meta": dict(cache["meta"]),
+            }
+            run = _train_head_variant(
+                variant="mlp",
+                cache=sub_cache,
+                target_names=target_names,
+                seed=seed,
+                epochs=args.epochs,
+                batch_size=args.batch_size,
+                lr=args.lr,
+                weight_decay=args.weight_decay,
+                hidden=args.hidden,
+                dropout=args.dropout,
+                early_stop_patience=args.early_stop_patience,
+                device=device,
+            )
+            run["fraction"] = float(fraction)
+            run["n_train"] = int(n_use)
+            runs.append(run)
+            log.info("fraction=%.2f n_train=%d seed=%d macro r=%.4f",
+                     fraction, n_use, seed, run["test_macro_metrics"]["pearson_r"])
+
+    summary_per_fraction: dict[str, Any] = {}
+    for fraction in fractions:
+        cell = [r for r in runs if r["fraction"] == fraction]
+        macro_stats: dict[str, dict[str, float]] = {}
+        for metric in METRIC_KEYS:
+            values = [float(r["test_macro_metrics"][metric]) for r in cell]
+            macro_stats[metric] = _stats(values)
+        per_target: dict[str, dict[str, dict[str, float]]] = {}
+        for target in target_names:
+            per_target[target] = {}
+            for metric in METRIC_KEYS:
+                values = [float(r["test_metrics"][target][metric]) for r in cell
+                          if not math.isnan(float(r["test_metrics"][target][metric]))]
+                per_target[target][metric] = _stats(values) if values else {
+                    "mean": float("nan"), "std": float("nan"),
+                    "ci_low": float("nan"), "ci_high": float("nan"),
+                }
+        summary_per_fraction[f"{fraction:.2f}"] = {
+            "n_seeds": len(cell),
+            "n_train": cell[0]["n_train"] if cell else 0,
+            "test_macro_stats": macro_stats,
+            "test_metric_stats": per_target,
+        }
+
+    summary = {
+        "kind": "scaling",
+        "encoders": encoders,
+        "fractions": fractions,
+        "seeds": seeds,
+        "n_full_train": n_full,
+        "target_names": list(target_names),
+        "summary_per_fraction": summary_per_fraction,
+        "runs": runs,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+    log.info("wrote %s", out / "summary.json")
+
+
 def run_adaptation(args: argparse.Namespace) -> None:
     out = args.output_dir or Path("runs") / "adaptation_study"
     out.mkdir(parents=True, exist_ok=True)
@@ -2125,6 +2649,8 @@ def build_parser() -> argparse.ArgumentParser:
     sal.add_argument("--split", default="test", choices=("train", "val", "test"))
     sal.add_argument("--max-seconds", type=float, default=10.24)
     sal.add_argument("--n-items", type=int, default=40)
+    sal.add_argument("--item-id", default=None,
+                     help="specific dataset item id to export saliency for")
     sal.add_argument("--steps", type=int, default=50)
     sal.add_argument("--device", default=None)
     sal.add_argument("--dataset-id", default=DATASET_ID)
@@ -2158,6 +2684,63 @@ def build_parser() -> argparse.ArgumentParser:
     head.add_argument("--device", default=None)
     head.add_argument("--output-dir", type=Path, default=None)
     head.set_defaults(func=run_head_ablation)
+
+    fha = sub.add_parser("fusion-head-ablation",
+                         help="head ablation on a fused multi-encoder cache (concat embeddings)")
+    fha.add_argument("--encoders", nargs="+", required=True)
+    fha.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)
+    fha.add_argument("--variants", nargs="+",
+                     choices=_ALL_HEAD_VARIANTS,
+                     default=list(_ALL_HEAD_VARIANTS))
+    fha.add_argument("--seeds", nargs="+", type=int, default=[11, 22, 33, 44, 55])
+    fha.add_argument("--targets", nargs="+", choices=TARGETS, default=list(TARGETS))
+    fha.add_argument("--epochs", type=int, default=50)
+    fha.add_argument("--batch-size", type=int, default=32)
+    fha.add_argument("--lr", type=float, default=1e-3)
+    fha.add_argument("--weight-decay", type=float, default=1e-4)
+    fha.add_argument("--hidden", type=int, default=256)
+    fha.add_argument("--dropout", type=float, default=0.2)
+    fha.add_argument("--early-stop-patience", type=int, default=10)
+    fha.add_argument("--device", default=None)
+    fha.add_argument("--output-dir", type=Path, default=None)
+    fha.set_defaults(func=run_fusion_head_ablation)
+
+    knock = sub.add_parser("head-knockout",
+                            help="per-(layer, head) attention knockout on AST and per-taste r drop")
+    knock.add_argument("--checkpoint", type=Path, required=True)
+    knock.add_argument("--split", default="test", choices=("train", "val", "test"))
+    knock.add_argument("--max-seconds", type=float, default=10.24)
+    knock.add_argument("--n-items", type=int, default=40)
+    knock.add_argument("--targets", nargs="*", choices=TARGETS, default=None)
+    knock.add_argument("--top-k", type=int, default=5)
+    knock.add_argument("--device", default=None)
+    knock.add_argument("--dataset-id", default=DATASET_ID)
+    knock.add_argument("--output-dir", type=Path, default=None)
+    knock.set_defaults(func=run_head_knockout)
+
+    cov = sub.add_parser("output-covariance",
+                          help="compare 5x5 prediction vs ground-truth correlation on the test split")
+    cov.add_argument("--predictions", type=Path, required=True)
+    cov.add_argument("--output-dir", type=Path, default=None)
+    cov.set_defaults(func=run_output_covariance)
+
+    sc = sub.add_parser("scaling",
+                         help="train-size scaling curve at fixed head, single encoder or fused")
+    sc.add_argument("--encoders", nargs="+", required=True)
+    sc.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)
+    sc.add_argument("--fractions", nargs="+", type=float, default=[0.1, 0.3, 0.6, 1.0])
+    sc.add_argument("--seeds", nargs="+", type=int, default=[11, 22, 33])
+    sc.add_argument("--targets", nargs="+", choices=TARGETS, default=list(TARGETS))
+    sc.add_argument("--epochs", type=int, default=50)
+    sc.add_argument("--batch-size", type=int, default=32)
+    sc.add_argument("--lr", type=float, default=1e-3)
+    sc.add_argument("--weight-decay", type=float, default=1e-4)
+    sc.add_argument("--hidden", type=int, default=256)
+    sc.add_argument("--dropout", type=float, default=0.2)
+    sc.add_argument("--early-stop-patience", type=int, default=10)
+    sc.add_argument("--device", default=None)
+    sc.add_argument("--output-dir", type=Path, default=None)
+    sc.set_defaults(func=run_scaling)
 
     layer = sub.add_parser("layer-ablation",
                            help="probe each transformer layer's pooled embedding "

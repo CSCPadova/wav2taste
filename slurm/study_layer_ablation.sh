@@ -30,8 +30,9 @@ export TRANSFORMERS_CACHE=$HF_HUB_CACHE
 export TORCH_HOME=$NFS/torch_cache
 export SONIC_DATASET_DIR=$NFS/dataset_audio
 
-cd /home/spanio/jobs/sonic-taste-regressor
-uv sync --no-cache
+REPO_DIR=${REPO_DIR:-$(cd "$(dirname "$0")/.." && pwd)}
+cd "$REPO_DIR"
+uv sync --all-groups --no-cache
 
 echo "[$(date -Is)] running layer-ablation for ${ENCODER} on $(hostname)"
 

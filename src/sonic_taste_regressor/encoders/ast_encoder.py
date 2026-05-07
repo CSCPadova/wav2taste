@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import torch
 from torch import Tensor
-from transformers import ASTFeatureExtractor, ASTModel
+from transformers import ASTConfig, ASTFeatureExtractor, ASTModel
 
 from sonic_taste_regressor.encoders.base import AudioEncoder
 from sonic_taste_regressor.encoders.registry import register
@@ -15,15 +15,25 @@ from sonic_taste_regressor.encoders.registry import register
 
 @register("ast")
 class ASTEncoder(AudioEncoder):
-    """``MIT/ast-finetuned-audioset-10-10-0.4593`` @ 16 kHz, 768-d embedding."""
+    """``MIT/ast-finetuned-audioset-10-10-0.4593`` @ 16 kHz, 768-d embedding.
+
+    Set ``from_scratch=True`` to instantiate the same architecture with random
+    weights (no AudioSet pretraining). Used as a control to isolate the
+    contribution of pretraining from the contribution of architecture.
+    """
 
     def __init__(
         self,
         checkpoint: str = "MIT/ast-finetuned-audioset-10-10-0.4593",
+        from_scratch: bool = False,
     ) -> None:
         super().__init__()
         self.processor = ASTFeatureExtractor.from_pretrained(checkpoint)
-        self.model = ASTModel.from_pretrained(checkpoint)
+        if from_scratch:
+            config = ASTConfig.from_pretrained(checkpoint)
+            self.model = ASTModel(config)
+        else:
+            self.model = ASTModel.from_pretrained(checkpoint)
         self._sr = int(self.processor.sampling_rate)
         self._dim = int(self.model.config.hidden_size)
 
@@ -51,13 +61,28 @@ class ASTEncoder(AudioEncoder):
         inputs = self.processor(arrs, sampling_rate=self._sr, return_tensors="pt")
         return inputs["input_values"].to(waveform.device)
 
-    def forward_with_input_features(self, input_features: Tensor) -> Tensor:
+    def forward_with_input_features(
+        self, input_features: Tensor, head_mask: Tensor | None = None,
+    ) -> Tensor:
         """Run AST over a pre-extracted mel-spec tensor and return the pooled
         CLS+distill embedding. Differentiable end-to-end in `input_features`.
+
+        ``head_mask`` is optional and forwarded to the underlying ASTModel; HF
+        multiplies attention probabilities elementwise by it. Shape
+        ``(num_layers, num_heads)`` zeroes single (layer, head) cells, enabling
+        per-head knockout analyses.
         """
-        outputs = self.model(input_values=input_features)
+        outputs = self.model(input_values=input_features, head_mask=head_mask)
         cls_dist = outputs.last_hidden_state[:, :2, :].mean(dim=1)
         return cls_dist
+
+    @property
+    def num_attention_layers(self) -> int:
+        return int(self.model.config.num_hidden_layers)
+
+    @property
+    def num_attention_heads(self) -> int:
+        return int(self.model.config.num_attention_heads)
 
     def forward_layered(self, waveform: Tensor) -> Tensor:
         """Return per-layer pooled CLS+distill embeddings: shape (B, n_layers, C).

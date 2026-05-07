@@ -1,0 +1,16 @@
+\section{Limitations and Scope}
+\label{sec:limitations}
+
+Several constraints bound the strength of the present claims and shape the experimental matrix we ran.
+
+\paragraph{Sample size.} Train $n \approx 269$ and per-target test $n \in \{20, 40\}$. Confidence intervals on \emph{spicy} ($n_{\text{train}} \approx 46$, $n_{\text{test}}=20$) are correspondingly wide; we do not over-interpret per-target effects on \emph{spicy} below $|r|<0.1$, and the seed and k-fold variance on this target ($\pm 0.07$ test, $\pm 0.22$ fold-val) is reported alongside the means.
+
+\paragraph{Source mixture in the test split.} The 40 test items split 20/20 between the real-music \emph{valentina} subset and the \emph{tasty-musicgen} generated subset. Aggregate metrics conflate two effects: source-specific representation match and source-specific label noise. We report source-aware results in Section~\ref{sec:source} alongside the inter-rater Pearson $r$ on each source.
+
+\paragraph{Model-search matrix is asymmetric on LoRA.} Our model selection covers $\{$\textsc{AST}, \textsc{VGGish}$\} \times \{$linear, MLP, hetero, kNN, GP$\} \times \{$frozen$\}$, $\{$\textsc{AST}$\} \times \{$MLP$\} \times \{$frozen, LoRA, full$\}$, and fusion under all five heads frozen. The $\{$LoRA$\} \times \{$GP, hetero, kNN$\}$ cells are not run because non-MLP heads operate on cached embeddings and a LoRA-adapted encoder would require re-caching; we treat this as future work and note that LoRA $\times$ MLP on \textsc{AST} is statistically indistinguishable from frozen $\times$ MLP on macro $r$ ($\Delta = -0.012$, Section~\ref{sec:adaptation}), so the missing cells are unlikely to flip the matrix's leader.
+
+\paragraph{Mechanistic claims are correlational on real audio, causal only on synthetic.} The psychoacoustic linear probes and CKA show what the encoder \emph{linearly preserves}, not what the model \emph{uses}. Causal evidence comes from two sources: the per-(layer, head) attention knockout (Section~\ref{sec:knockout}), which directly measures per-taste correlation drop when an attention head is silenced, and the cross-modal verification on synthetic stimuli (Section~\ref{sec:crossmodal}), which tests known psychophysical correspondences on inputs the model never trained on.
+
+\paragraph{Cross-modal generalization is partial.} Two of the five tested correspondence families succeed (consonance$\to$sweet/dissonance$\to$bitter \citep{spence2011crossmodal}; tempo partially \citep{knoferle2012sounds}), two fail (pitch sweep, inharmonicity), and one is mixed (spectral color). The failed families require either stimulus-augmented training or a richer pitch-aware encoder; we do not claim the present model captures the full sound--taste correspondence space.
+
+\paragraph{Out of scope for this paper.} The downstream retrieval study (Appendix~\ref{sec:retrieval}) is a single illustrative use case, not a recommender-systems claim. The dataset itself is small and partially observed by construction; we did not collect new annotations for this work, and we leave large-scale training-set scaling experiments (extension of Section~\ref{sec:scaling}) and a broader cross-dataset transfer study to future work.

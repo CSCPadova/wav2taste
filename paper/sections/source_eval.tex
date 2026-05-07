@@ -30,6 +30,8 @@ method & overall (n=40) & tasty-musicgen (n=20) & valentina (n=20) \\
 \label{tab:source-eval}
 \end{table}
 
+A complementary normalization is the mean model-to-human ceiling ratio computed per source in the human-ceiling study. Fusion reaches $2.79\times$ the tasty-musicgen ceiling and $1.12\times$ the valentina ceiling; \textsc{AST} reaches $2.70\times$ and $1.02\times$ respectively; \textsc{VGGish} reaches $2.05\times$ and $0.95\times$; \textsc{ast-5head-ref} reaches $2.16\times$ and $1.28\times$. Ratios above $1.0$ do not mean the task is solved; they mean the model tracks the dataset consensus more strongly than a single leave-one-out rater does.
+
 Three observations matter for the paper's narrative.
 
 \paragraph{The five-head reference is source-specialized in part because of label noise.} \textsc{ast-5head-ref} is the best model on \emph{valentina} ($+0.767$) but the worst on \emph{tasty-musicgen} ($+0.454$). Read against the inter-rater ceiling (valentina $\approx 0.60$, tasty-musicgen $\approx 0.25$), the picture is more nuanced. \textsc{ast-5head-ref}'s $0.767$ on valentina is well above individual-rater agreement, suggesting it has fit consensus structure on a relatively clean labeled set. Its $0.454$ on tasty-musicgen is lower in absolute terms but still well above that source's $\approx 0.25$ rater ceiling. The frozen multi-task models perform more evenly across the two sources: lower than the reference on valentina, comparable on tasty-musicgen.

@@ -73,6 +73,10 @@ class TrainConfig:
     lora_rank: int = 8
     lora_alpha: int = 16
     lora_dropout: float = 0.1
+    # When True, build the encoder with random weights instead of loading
+    # pretrained ones. Forces a non-cached, full-FT run. Used for the scratch
+    # control that isolates pretraining gain from architecture gain.
+    from_scratch: bool = False
     # When set, replaces the cache's split_index for "train"/"val"/"test" with
     # caller-supplied id lists. Used by k-fold to reuse a single cache across
     # folds without rebuilding embeddings.
@@ -319,7 +323,15 @@ def train_one_run(cfg: TrainConfig) -> dict:
                 "split_overrides is only supported with use_cache=True (frozen tune mode); "
                 "k-fold over raw audio would need encoder re-runs per fold.",
             )
-        encoder = build_encoder(cfg.encoder)
+        encoder_kwargs: dict[str, object] = {}
+        if cfg.from_scratch:
+            if cfg.encoder != "ast":
+                raise ValueError(
+                    f"from_scratch is currently only wired for the 'ast' encoder, got {cfg.encoder!r}",
+                )
+            encoder_kwargs["from_scratch"] = True
+            log.info("from_scratch=True: building %s with random weights", cfg.encoder)
+        encoder = build_encoder(cfg.encoder, **encoder_kwargs)
         if tune_mode == "lora":
             apply_lora(
                 encoder,
@@ -490,6 +502,8 @@ def main() -> None:
     p.add_argument("--lora-rank", type=int, default=8)
     p.add_argument("--lora-alpha", type=int, default=16)
     p.add_argument("--lora-dropout", type=float, default=0.1)
+    p.add_argument("--from-scratch", action="store_true",
+                   help="instantiate encoder with random weights (control for pretraining)")
     args = p.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -520,6 +534,7 @@ def main() -> None:
         lora_rank=args.lora_rank,
         lora_alpha=args.lora_alpha,
         lora_dropout=args.lora_dropout,
+        from_scratch=args.from_scratch,
     )
     train_one_run(cfg)
 

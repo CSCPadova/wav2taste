@@ -37,6 +37,6 @@ uv run sonic-taste-study significance \
 
 Suggested final story for the paper:
 
-1. Sensory-gap benchmark: taste is a missing but measurable axis in multimodal audio understanding.
-2. Low-resource transfer: frozen and lightly adapted pretrained audio encoders can transfer human perceptual taste structure.
-3. Robustness and failure analysis: domain shift, sparse supervision, and representation mismatch matter as much as the top-line score.
+1. Model search, not leaderboarding: use the frozen sweep to narrow the candidate set, then identify the best single-backbone model and the best overall fused model.
+2. Source-aware generalization: interpret every gain relative to human ceiling and source-specific label noise, not just the mixed test average.
+3. Mechanism and limits: explain which acoustic cues transfer, which taste relations are learnable under the current supervision, and where the models still fail.

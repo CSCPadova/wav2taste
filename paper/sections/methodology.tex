@@ -16,7 +16,7 @@ x \rightarrow f_{\theta}(x) \rightarrow h_{\phi}(f_{\theta}(x)) \rightarrow \hat
 \]
 where $f_{\theta}$ is a pretrained audio encoder and $h_{\phi}$ is a small MLP regressor with sigmoid-bounded outputs. This design is intentionally simple. The paper is not trying to hide modeling choices behind a large end-to-end stack; it is trying to isolate which encoder families and transfer regimes actually matter.
 
-The default benchmark uses frozen encoders plus cached clip embeddings. This makes ablations fast and keeps the main comparison focused on representational transfer rather than optimization instability.
+The default search stage uses frozen encoders plus cached clip embeddings. This makes broad model comparison fast and keeps the first pass focused on representational transfer rather than optimization instability.
 
 \subsection{Head Ablation}
 \label{sec:head-ablation}
@@ -70,7 +70,7 @@ Five observations drive the design choice for the rest of the paper.
 
 \paragraph{kNN wins only on the DSP baseline.} The kNN head is best for \textsc{MFCC}, where the heteroscedastic head collapses ($+0.105$ macro $r$). The 80-dimensional MFCC representation has too little structure for a learned variance head to exploit; cosine-distance neighbour lookup is the right inductive bias for a low-dimensional hand-crafted descriptor.
 
-\paragraph{We retain the MLP for the headline benchmark.} The rest of the paper uses the deterministic MLP variant per encoder, for two reasons. First, every existing comparison (the prior five-head AST reference, the paper's own seed sweeps, fusion, single-task, k-fold, permutation tests) was run against the MLP; swapping the head would invalidate those numbers. Second, the comparison to the prior baseline depends on a single fixed head choice, since the baseline itself is a five-head AST reference. We therefore report the GP / heteroscedastic / kNN gains as a paper-strengthening ablation rather than a headline replacement, and flag Figure~\ref{fig:head-ablation} --- with its per-encoder best head --- as the practical recipe for any deployment of this benchmark beyond the headline numbers. The honest interpretation: \textsc{AST + GP} at $r{=}0.716$ is a stronger ceiling than the headline AST + MLP at $r{=}0.674$, and a deployed system should use the per-encoder best head from Figure~\ref{fig:head-ablation}.
+\paragraph{How we use these heads.} The paper keeps three operating points separate. For encoder comparison against the prior baseline, we retain the deterministic MLP so the frozen sweep isolates the backbone under a single shared head. For pure predictive accuracy, the strongest tested single-backbone configuration is \textsc{AST}+GP at $r{=}0.716$, with \textsc{VGGish}+GP close behind. For input-level mechanism, we keep \textsc{AST}+MLP because integrated gradients require a differentiable map from mel-spectrogram input to taste predictions, which the GP and kNN heads do not provide. The best overall predictive system is reported separately as late fusion in Section~\ref{sec:fusion}.
 
 \subsection{Encoder Suite}
 \label{sec:encoders}
@@ -115,7 +115,7 @@ Every per-target metric in this paper is reported with both Pearson $r$ and Spea
 
 \subsection{Study Extensions}
 
-The paper extends the frozen multi-task benchmark with the following studies, each implemented as a \texttt{sonic-taste-study} subcommand. The first six (\textsc{seed-sweep}, \textsc{single-task}, \textsc{source-eval}, \textsc{adaptation}, \textsc{fusion}, \textsc{imbalance}) appear in the main results; the remaining six (\textsc{kfold}, \textsc{permutation-test}, \textsc{human-ceiling}, \textsc{cka}, \textsc{psychoacoustic-probe}, \textsc{saliency}, \textsc{crossmodal-verify}, \textsc{retrieval}) are introduced in the robustness, mechanistic, and downstream sections.
+The paper extends the frozen multi-task sweep with the following studies, each implemented as a \texttt{sonic-taste-study} subcommand. The first six (\textsc{seed-sweep}, \textsc{single-task}, \textsc{source-eval}, \textsc{adaptation}, \textsc{fusion}, \textsc{imbalance}) appear in the main results; the remaining study commands (\textsc{kfold}, \textsc{permutation-test}, \textsc{human-ceiling}, \textsc{cka}, \textsc{psychoacoustic-probe}, \textsc{saliency}, \textsc{crossmodal-verify}, \textsc{retrieval}) are introduced in the robustness, mechanistic, and downstream sections.
 
 \begin{enumerate}[leftmargin=1.5em]
     \item \textbf{Seed sweeps}, k-fold cross-validation, and label-shuffle permutation tests: are the apparent rankings stable, and are observed correlations distinguishable from chance?
@@ -132,3 +132,5 @@ The paper extends the frozen multi-task benchmark with the following studies, ea
 \end{enumerate}
 
 These extensions are implemented as explicit repository commands rather than one-off scripts, so the study can be re-run and extended as the paper evolves. The full command-line reference is documented in the project README.
+
+Three experiments would further close the model-selection loop but are not claimed as completed evidence here: train-size scaling curves, a random-initialized / scratch control to isolate pretraining gains from architecture gains, and broader adaptation / fusion sweeps beyond \textsc{AST} and \textsc{AST}+\textsc{VGGish}. We treat them as the next experiments rather than folding speculation into the current claims.
