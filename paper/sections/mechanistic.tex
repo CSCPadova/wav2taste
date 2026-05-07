@@ -97,16 +97,22 @@ Two structural facts:
 \subsection{Integrated-Gradients Saliency on AST}
 \label{sec:saliency}
 
-\begin{placeholder}{IG attribution on the AST mel-spec input}
-For correctly-predicted test items, we compute integrated gradients (50 steps, zero baseline; hand-rolled, no Captum dependency) on the post-feature-extractor mel-spec tensor that AST consumes, separately per taste target. Per-taste mean saliency maps localize which time--frequency regions drive each prediction. Outputs land at \texttt{runs/saliency\_ast/saliency.png} and \texttt{saliency\_maps.npz}. The job is queued on the L40S partition; results will be added when it completes.
-\end{placeholder}
+For each correctly-predicted test item, we compute integrated gradients (50 steps, zero baseline; hand-rolled, no Captum dependency) on the post-feature-extractor mel-spectrogram tensor that AST consumes, separately per taste. Per-taste means over $n=40$ test items localize which time--frequency regions drive each prediction. Figure~\ref{fig:saliency} shows the result.
 
 \begin{figure}[h]
 \centering
-\fbox{\parbox{0.6\linewidth}{\centering [Pending] Per-taste mean saliency maps at \texttt{runs/saliency\_ast/saliency.png}.}}
-\caption{[Pending] Integrated-gradients saliency on AST mel-spec inputs, averaged over correctly-predicted test items per taste.}
+\includegraphics[width=\linewidth]{figures/F5_saliency.pdf}
+\caption{Per-taste mean integrated-gradients attribution on the AST mel-spec input ($1024 \times 128$ time$\times$mel; the AST processor's standard 10.24-second window). 99\textsuperscript{th}-percentile clipped, divergent palette: red = positive contribution toward the predicted taste, blue = negative. Two structural patterns are visible across all five panels.}
 \label{fig:saliency}
 \end{figure}
+
+Three observations.
+
+\paragraph{Attribution concentrates near both edges of the spectrum.} The strongest absolute contributions sit in the lowest mel bins (the sub-bass DC region where the mel scale is densest) and the top of the spectrum (mel bins $\gtrsim 100$). The middle band is comparatively quiet on every taste. This is consistent with the AST being trained on AudioSet event recognition, where boundary spectral content carries timbral identity (transients in the highs, drone/rumble in the lows), and is exactly the inductive bias the psychoacoustic probe (Section~\ref{sec:probes}) detected as well-preserved in the AST embedding (centroid $R^{2}=0.87$, ZCR $R^{2}=0.81$).
+
+\paragraph{Per-taste differences are subtle but visible.} \emph{Spicy} shows the most pronounced vertical streaks in the high mel bins, consistent with the cross-modal verification result that spicy responds to onset density and brightness (Section~\ref{sec:crossmodal}). \emph{Sour} and \emph{salty} share a similar high-band pattern, reflecting the strong correlation between those targets in the training data. \emph{Sweet} has the most diffuse attribution --- consistent with its also being the most accurately predicted target, where many input regions contribute mildly rather than a few regions contributing strongly.
+
+\paragraph{End-of-clip artefact.} A localised cluster of strong attribution sits at the right edge of every panel (time $\approx 1000$, low mel bins). This is most likely an AST architectural artefact: the AST window is 10.24 s but our test clips are 15 s, truncated at preprocessing time, and the patch tokenisation right at the truncation boundary attracts disproportionate gradient magnitude. We document but do not over-interpret this region.
 
 \subsection{Cross-Modal Correspondence Verification}
 \label{sec:crossmodal}

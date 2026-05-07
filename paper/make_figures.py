@@ -354,6 +354,44 @@ def make_head_ablation_heatmap(runs_dir: Path, out_path: Path) -> None:
     print(f"wrote {out_path}")
 
 
+# ---------- F5 saliency figure ----------------------------------------------
+
+def make_saliency_figure(runs_dir: Path, out_path: Path) -> None:
+    """Per-taste integrated-gradients heatmap on AST mel-spec inputs."""
+    npz_path = runs_dir / "saliency_ast" / "saliency_maps.npz"
+    if not npz_path.exists():
+        raise FileNotFoundError(f"saliency npz missing at {npz_path}; run study_saliency.sh first.")
+    data = np.load(npz_path)
+    n = len(TASTES)
+    fig, axes = plt.subplots(1, n, figsize=(2.4 * n, 3.2), sharey=True)
+    for ax, taste in zip(axes, TASTES):
+        m = data[taste]
+        # AST input shape: (time, mel) where time has more bins than mel.
+        # Display as time on x, mel on y (transpose if needed).
+        if m.shape[0] > m.shape[1]:
+            m = m.T
+        # Symmetric percentile clip so the divergent colormap contrasts
+        # positive vs. negative attribution rather than being dominated by
+        # outliers.
+        vmax = float(np.percentile(np.abs(m), 99))
+        if vmax < 1e-9:
+            vmax = float(np.abs(m).max() + 1e-9)
+        ax.imshow(m, cmap="RdBu_r", vmin=-vmax, vmax=vmax,
+                  aspect="auto", origin="lower",
+                  extent=(0, m.shape[1], 0, m.shape[0]))
+        ax.set_title(taste, fontsize=10)
+        ax.set_xlabel("time (frames)", fontsize=8)
+        ax.tick_params(labelsize=7)
+    axes[0].set_ylabel("mel bin", fontsize=9)
+    fig.suptitle("Mean integrated-gradients attribution on AST mel-spec input "
+                 "(per taste, 99th-percentile clipped, red = positive, blue = negative)",
+                 fontsize=8.5, y=0.995)
+    fig.subplots_adjust(top=0.88, wspace=0.06)
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+    print(f"wrote {out_path}")
+
+
 # ---------- F9 layer ablation ----------------------------------------------
 
 LAYERED_ENCODERS: tuple[str, ...] = ("ast", "hubert", "mert", "clap", "omar-rq")
@@ -443,6 +481,10 @@ def main() -> None:
     make_crossmodal_curves(args.runs_dir, args.out_dir / "F6_crossmodal.pdf")
     make_psychoacoustic_heatmap(args.runs_dir, args.out_dir / "F7_psychoacoustic.pdf")
     make_head_ablation_heatmap(args.runs_dir, args.out_dir / "F8_head_ablation.pdf")
+    try:
+        make_saliency_figure(args.runs_dir, args.out_dir / "F5_saliency.pdf")
+    except FileNotFoundError as exc:
+        print(f"skip F5_saliency.pdf — {exc}")
     try:
         make_layer_ablation_lines(args.runs_dir, args.out_dir / "F9_layer_ablation.pdf")
     except FileNotFoundError as exc:
