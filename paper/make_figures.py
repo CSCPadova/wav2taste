@@ -51,6 +51,10 @@ MUSICGEN_CEILING: dict[str, float | None] = {
     "sweet": 0.391, "bitter": 0.188, "salty": 0.118, "sour": 0.309, "spicy": None,
 }
 
+HEAD_VARIANTS: tuple[str, ...] = ("linear", "mlp", "heteroscedastic", "knn", "gp")
+HEAD_PRETTY = {"linear": "Linear", "mlp": "MLP", "heteroscedastic": "Heter.",
+               "knn": "kNN", "gp": "GP"}
+
 # Pretty model labels for figures.
 PRETTY = {
     "ast": "AST",
@@ -296,6 +300,134 @@ def make_psychoacoustic_heatmap(runs_dir: Path, out_path: Path) -> None:
     print(f"wrote {out_path}")
 
 
+# ---------- F8 head ablation across encoders --------------------------------
+
+def make_head_ablation_heatmap(runs_dir: Path, out_path: Path) -> None:
+    """9 encoders × 5 head variants — heatmap of test macro Pearson r."""
+    encs = list(ENCODER_ORDER)
+    matrix = np.zeros((len(encs), len(HEAD_VARIANTS)))
+    matrix[:] = np.nan
+    stds = np.zeros_like(matrix)
+    for i, enc in enumerate(encs):
+        path = runs_dir / f"{enc}_head_ablation" / "summary.json"
+        if not path.exists():
+            continue
+        s = json.loads(path.read_text())
+        for j, variant in enumerate(HEAD_VARIANTS):
+            stats = s["summary_per_variant"].get(variant, {}).get("test_macro_stats", {}).get("pearson_r")
+            if stats is None:
+                continue
+            matrix[i, j] = float(stats["mean"])
+            stds[i, j] = float(stats["std"])
+
+    fig, ax = plt.subplots(figsize=(6.4, 4.8))
+    im = ax.imshow(matrix, vmin=0.0, vmax=0.75, cmap="YlGnBu", aspect="auto")
+    ax.set_xticks(range(len(HEAD_VARIANTS)))
+    ax.set_xticklabels([HEAD_PRETTY[v] for v in HEAD_VARIANTS])
+    ax.set_yticks(range(len(encs)))
+    ax.set_yticklabels([PRETTY[e] for e in encs])
+    ax.set_xlabel("Head variant")
+    ax.set_title("Test macro Pearson $r$ per (encoder, head)")
+
+    # Per-encoder best cell outlined; cell text shows mean ± std.
+    for i in range(len(encs)):
+        row = matrix[i]
+        if np.all(np.isnan(row)):
+            continue
+        best_j = int(np.nanargmax(row))
+        for j in range(len(HEAD_VARIANTS)):
+            v = matrix[i, j]
+            sd = stds[i, j]
+            if math.isnan(v):
+                continue
+            color = "white" if v > 0.55 else "black"
+            ax.text(j, i, f"{v:+.2f}\n±{sd:.2f}", ha="center", va="center",
+                    color=color, fontsize=7)
+        rect = mpatches.Rectangle((best_j - 0.48, i - 0.48), 0.96, 0.96,
+                                  fill=False, lw=1.6, edgecolor="black")
+        ax.add_patch(rect)
+
+    cbar = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
+    cbar.set_label("Pearson $r$ (mean over 5 seeds)", rotation=270, labelpad=12)
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+    print(f"wrote {out_path}")
+
+
+# ---------- F9 layer ablation ----------------------------------------------
+
+LAYERED_ENCODERS: tuple[str, ...] = ("ast", "hubert", "mert", "clap", "omar-rq")
+
+
+def make_layer_ablation_lines(runs_dir: Path, out_path: Path) -> None:
+    """Per-encoder line plot of macro/per-target Pearson r vs. layer index.
+
+    One panel per transformer encoder (5 panels). x-axis = layer index;
+    y-axis = test Pearson r. Lines: one per taste plus the macro average.
+    Bold black line is the macro; coloured thin lines are per-target.
+    """
+    panels: list[tuple[str, dict]] = []
+    for enc in LAYERED_ENCODERS:
+        path = runs_dir / f"{enc}_layer_ablation" / "summary.json"
+        if not path.exists():
+            continue
+        panels.append((enc, json.loads(path.read_text())))
+    if not panels:
+        raise FileNotFoundError(
+            f"no *_layer_ablation/summary.json files under {runs_dir}; "
+            "run study_layer_ablation.sh on the cluster first.",
+        )
+
+    n = len(panels)
+    fig, axes = plt.subplots(1, n, figsize=(2.6 * n, 3.4), sharey=True)
+    if n == 1:
+        axes = [axes]
+    taste_colors = {
+        "sweet":  "#d62728", "bitter": "#7f7f7f", "salty": "#1f77b4",
+        "sour":   "#2ca02c", "spicy":  "#ff7f0e",
+    }
+
+    for ax, (enc, summary) in zip(axes, panels):
+        n_layers = int(summary["n_layers"])
+        target_names = summary["target_names"]
+        # Use first variant in summary for the line plot (typically "mlp").
+        variant = summary["variants"][0]
+        per_target_curves: dict[str, list[float]] = {t: [] for t in target_names}
+        macro_curve: list[float] = []
+        for layer_idx in range(n_layers):
+            layer_block = summary["summary_per_layer"][str(layer_idx)][variant]
+            for t in target_names:
+                per_target_curves[t].append(layer_block["test_metric_stats"][t]["pearson_r"]["mean"])
+            macro_curve.append(layer_block["test_macro_stats"]["pearson_r"]["mean"])
+
+        xs = list(range(n_layers))
+        for t in target_names:
+            ax.plot(xs, per_target_curves[t], color=taste_colors[t], alpha=0.55,
+                    linewidth=1.0, marker="", label=t)
+        ax.plot(xs, macro_curve, color="black", linewidth=2.0, marker="o",
+                markersize=3, label="macro")
+        # Annotate the layer that wins macro r.
+        best = int(np.argmax(macro_curve))
+        ax.axvline(best, color="black", linestyle=":", linewidth=0.8, alpha=0.5)
+        ax.set_title(f"{PRETTY[enc]}\n(best macro: layer {best}, "
+                     f"$r{{=}}{macro_curve[best]:+.2f}$)", fontsize=8.5)
+        ax.set_xlabel("layer index")
+        ax.set_ylim(-0.2, 0.85)
+        ax.grid(linestyle=":", alpha=0.4)
+        ax.tick_params(labelsize=8)
+    axes[0].set_ylabel("Test Pearson $r$ (mean over seeds)")
+
+    handles = [plt.Line2D([0], [0], color="black", linewidth=2.0)] + \
+              [plt.Line2D([0], [0], color=taste_colors[t], linewidth=1.5) for t in TASTES]
+    labels = ["macro"] + list(TASTES)
+    fig.legend(handles, labels, loc="lower center", ncol=6, frameon=False,
+               bbox_to_anchor=(0.5, -0.05))
+    fig.subplots_adjust(bottom=0.22, wspace=0.08)
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+    print(f"wrote {out_path}")
+
+
 # ---------- main -------------------------------------------------------------
 
 def main() -> None:
@@ -310,6 +442,11 @@ def main() -> None:
     make_ceiling_bars(args.runs_dir, args.out_dir / "F3_ceiling.pdf")
     make_crossmodal_curves(args.runs_dir, args.out_dir / "F6_crossmodal.pdf")
     make_psychoacoustic_heatmap(args.runs_dir, args.out_dir / "F7_psychoacoustic.pdf")
+    make_head_ablation_heatmap(args.runs_dir, args.out_dir / "F8_head_ablation.pdf")
+    try:
+        make_layer_ablation_lines(args.runs_dir, args.out_dir / "F9_layer_ablation.pdf")
+    except FileNotFoundError as exc:
+        print(f"skip F9_layer_ablation.pdf — {exc}")
     print("done")
 
 

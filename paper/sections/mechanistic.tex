@@ -149,3 +149,21 @@ Two of the five families produce strong agreement; two fail.
 \paragraph{Pitch sweep partially inverts on \textsc{AST}.} \citet{crisinel2010crossmodal} predict sweet rising and bitter falling with frequency. \textsc{AST} produces sweet $\rho = -0.714$ (wrong sign) and bitter $\rho = +0.371$ (also wrong); \textsc{VGGish} gets bitter right ($\rho = -0.829$) and sweet wrong. The pure-tone domain is far from the training distribution (which is naturalistic music), so a partial failure here is consistent with out-of-distribution generalization rather than a deeper mismatch.
 
 The aggregate picture is that the model has learned at least one canonical sound--taste correspondence (consonance$\to$sweet, dissonance$\to$bitter) and partially learned another (tempo$\to$spicy/sour), without explicit supervision from synthetic stimuli. This is the strongest mechanistic claim the paper can make: it is not just fitting consensus labels, it is reproducing documented psychophysical relations on controlled inputs.
+
+\subsection{Layer-wise Probing}
+\label{sec:layer-ablation}
+
+Every encoder in the headline benchmark uses its published pooled output (typically the final hidden state mean-pooled over time, occasionally the CLS+distill mean for AST). For the five transformer-based encoders the published output is one of many available choices --- prior work on speech SSL \citep{pasad2021layerwise} and language models \citep{tenney2019pipeline} shows that intermediate layers can preserve task-relevant signal that the final layer has already abstracted away. We test the same hypothesis here.
+
+\begin{placeholder}{Per-encoder layer probing on transformer encoders}
+For each of \textsc{AST}, \textsc{HuBERT}, \textsc{MERT}, \textsc{CLAP}, and \textsc{Omar-RQ}, we extract per-layer mean-pooled embeddings via a single forward pass (every layer at once, the published pooled output averaged or replaced as needed). Each layer's pooled embedding is then probed with the same MLP head used in the headline, three seeds, identical hyperparameters. Figure~\ref{fig:layer-ablation} shows test Pearson $r$ as a function of layer index, per encoder, with one line per taste plus the macro average.
+
+The user's hypothesis going in: \textsc{Omar-RQ}, which collapses on \emph{spicy} ($r = -0.566$) under the published pooled output, should have at least one intermediate layer where the spicy signal is still present. The figure either confirms or rejects that.
+\end{placeholder}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox{0.7\linewidth}{\centering [Pending] Per-encoder line plot of Pearson $r$ vs.\ layer index at \texttt{paper/figures/F9\_layer\_ablation.pdf}.}}
+\caption{[Pending] Layer-wise Pearson $r$ for the five transformer-based encoders, three seeds per (encoder, layer, target) cell. Macro $r$ in bold black; per-taste curves in faded colour. Vertical dashed line: layer that maximises macro $r$ for that encoder.}
+\label{fig:layer-ablation}
+\end{figure}
