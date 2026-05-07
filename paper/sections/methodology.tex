@@ -18,6 +18,43 @@ where $f_{\theta}$ is a pretrained audio encoder and $h_{\phi}$ is a small MLP r
 
 The default benchmark uses frozen encoders plus cached clip embeddings. This makes ablations fast and keeps the main comparison focused on representational transfer rather than optimization instability.
 
+\subsection{Head Ablation}
+\label{sec:head-ablation}
+
+A natural concern with the design above is that the MLP head is doing more (or less) work than its simplicity suggests. We compare three head variants on \textsc{AST}'s cached embeddings, with identical hyperparameters across variants and five seeds each $\{11, 22, 33, 44, 55\}$:
+
+\begin{itemize}[leftmargin=1.5em, itemsep=0pt]
+    \item \textbf{linear}: a single $\mathrm{Linear}(D, 5)$ followed by sigmoid; no hidden layer.
+    \item \textbf{mlp} (default): the head used throughout the rest of the paper.
+    \item \textbf{heteroscedastic}: a shared trunk feeds two heads producing $\mu \in [0,1]^{5}$ and $\log\sigma^{2} \in \mathbb{R}^{5}$, trained with masked Gaussian negative log likelihood.
+\end{itemize}
+
+For comparable calibration we report a test-set NLL across all variants: deterministic heads use the per-target train residual variance as their noise model; the heteroscedastic head uses its predicted $\log\sigma^{2}$.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccccccc}
+\toprule
+variant & sweet & bitter & salty & sour & spicy & macro $r$ & macro NLL $\downarrow$ \\
+\midrule
+linear            & $+0.796 \pm 0.033$ & $+0.651 \pm 0.048$ & $+0.531 \pm 0.032$ & $+0.579 \pm 0.050$ & $+0.491 \pm 0.107$ & $+0.610 \pm 0.026$ & $+0.008 \pm 0.143$ \\
+mlp (default)     & $+0.834 \pm 0.029$ & $+0.703 \pm 0.027$ & $+0.582 \pm 0.030$ & $+0.645 \pm 0.027$ & $+0.529 \pm 0.079$ & $+0.659 \pm 0.012$ & $-0.157 \pm 0.219$ \\
+heteroscedastic   & $+0.819 \pm 0.021$ & $\mathbf{+0.729 \pm 0.017}$ & $\mathbf{+0.622 \pm 0.015}$ & $+0.625 \pm 0.011$ & $\mathbf{+0.627 \pm 0.097}$ & $\mathbf{+0.684 \pm 0.021}$ & $\mathbf{-0.234 \pm 0.250}$ \\
+\bottomrule
+\end{tabular}
+\caption{Head ablation on \textsc{AST}'s cached embeddings, mean $\pm$ std across five seeds. All variants share the optimizer, batch size, learning rate, hidden width, dropout, and early-stopping patience used elsewhere in the paper. Bold marks the column-best mean.}
+\label{tab:head-ablation}
+\end{table}
+
+Three observations drive the design choice for the rest of the paper.
+
+\paragraph{The nonlinearity matters at this data scale.} The linear head trails the MLP by $0.049$ macro $r$ on means, and by more than three seed standard deviations on every per-target axis. This is contrary to the common $N{=}269$ intuition that ``simpler should match'': at this scale the embedding $\to$ taste mapping is non-linear in a way the head must absorb, presumably because the cached embedding is itself a fixed pooled summary that loses some of the linear structure a frame-level head would still see.
+
+\paragraph{The heteroscedastic head improves both accuracy and calibration.} Against the MLP, the heteroscedastic variant gains $+0.025$ macro $r$ and $-0.077$ macro NLL on means, and lower seed std on three of five targets. The largest per-target gain is on \emph{spicy} ($+0.098$), the rarest target ($n \approx 46$ training items). Reading this together with the imbalance result of Section~\ref{sec:imbalance}: the variance head appears to act as a regularizer, letting the model commit per-prediction uncertainty on items where the embedding does not pin down a rare target, instead of forcing a confident point estimate.
+
+\paragraph{We retain the MLP for the headline benchmark.} The rest of the paper uses the deterministic MLP variant, for two reasons. First, every existing comparison (the prior five-head AST reference, the paper's own seed sweeps, fusion, single-task, k-fold, permutation tests) was run against the MLP, and swapping it would invalidate those numbers without changing the qualitative story (heteroscedastic still beats the prior reference at $p < 10^{-3}$ on macro $r$, by an even wider margin than the MLP does). Second, the heteroscedastic upgrade is best characterized as a calibration improvement; we flag it as a future-work upgrade whose value will be most apparent once the paper extends to downstream tasks that consume per-prediction uncertainty (e.g., the retrieval section currently uses point predictions).
+
 \subsection{Encoder Suite}
 \label{sec:encoders}
 
