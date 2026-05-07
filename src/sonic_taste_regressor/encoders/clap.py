@@ -43,3 +43,26 @@ class CLAPEncoder(AudioEncoder):
         if pooled is None:
             pooled = outputs.last_hidden_state.mean(dim=1)
         return pooled
+
+    def forward_layered(self, waveform: Tensor) -> Tensor:
+        """Return per-layer mean-pooled audio embeddings: shape (B, n_layers, C).
+
+        HTSAT exposes a tuple of ``hidden_states`` analogous to a transformer
+        encoder; we mean-pool each layer's spatial dimension to match the
+        default pooling pattern used elsewhere.
+        """
+        arrs = [w.detach().cpu().numpy() for w in waveform]
+        inputs = self.processor(audios=arrs, sampling_rate=self._sr, return_tensors="pt")
+        inputs = {k: v.to(waveform.device) for k, v in inputs.items()}
+        outputs = self.model(**inputs, output_hidden_states=True)
+        # HTSAT hidden states can be 4-D (B, C, H, W); flatten H,W for pooling.
+        per_layer = []
+        for h in outputs.hidden_states:
+            if h.ndim == 4:
+                pooled = h.mean(dim=(2, 3))                # (B, C)
+            elif h.ndim == 3:
+                pooled = h.mean(dim=1)                     # (B, C)
+            else:
+                pooled = h.flatten(1).mean(dim=1, keepdim=True)
+            per_layer.append(pooled)
+        return torch.stack(per_layer, dim=1)

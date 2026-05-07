@@ -58,3 +58,17 @@ class ASTEncoder(AudioEncoder):
         outputs = self.model(input_values=input_features)
         cls_dist = outputs.last_hidden_state[:, :2, :].mean(dim=1)
         return cls_dist
+
+    def forward_layered(self, waveform: Tensor) -> Tensor:
+        """Return per-layer pooled CLS+distill embeddings: shape (B, n_layers, C).
+
+        Includes the embedding layer + every transformer block, matching
+        Hugging Face's ``hidden_states`` convention (n_layers = depth + 1).
+        Pooling reuses the CLS+distill mean from :meth:`forward` for parity.
+        """
+        feats = self.preprocess_to_input_features(waveform)
+        outputs = self.model(input_values=feats, output_hidden_states=True)
+        per_layer = torch.stack(
+            [h[:, :2, :].mean(dim=1) for h in outputs.hidden_states], dim=1,
+        )
+        return per_layer

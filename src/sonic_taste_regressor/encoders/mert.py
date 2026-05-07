@@ -49,3 +49,12 @@ class MERTEncoder(AudioEncoder):
         # hidden_states: tuple of (B, T, C) per layer. Index -1 = last layer.
         hidden = outputs.hidden_states[self._layer]
         return hidden.mean(dim=1)
+
+    def forward_layered(self, waveform: Tensor) -> Tensor:
+        """Return per-layer mean-pooled embeddings: shape (B, n_layers, C)."""
+        arrs = [w.detach().cpu().numpy() for w in waveform]
+        inputs = self.processor(arrs, sampling_rate=self._sr, return_tensors="pt", padding=True)
+        inputs = {k: v.to(waveform.device) for k, v in inputs.items()}
+        outputs = self.model(**inputs)
+        per_layer = torch.stack([h.mean(dim=1) for h in outputs.hidden_states], dim=1)
+        return per_layer

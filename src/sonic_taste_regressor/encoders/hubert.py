@@ -8,6 +8,7 @@ music pretraining is doing real work.
 
 from __future__ import annotations
 
+import torch
 from torch import Tensor
 from transformers import AutoFeatureExtractor, AutoModel
 
@@ -40,3 +41,11 @@ class HuBERTEncoder(AudioEncoder):
         inputs = {k: v.to(waveform.device) for k, v in inputs.items()}
         outputs = self.model(**inputs)
         return outputs.last_hidden_state.mean(dim=1)
+
+    def forward_layered(self, waveform: Tensor) -> Tensor:
+        """Return per-layer mean-pooled embeddings: shape (B, n_layers, C)."""
+        arrs = [w.detach().cpu().numpy() for w in waveform]
+        inputs = self.processor(arrs, sampling_rate=self._sr, return_tensors="pt", padding=True)
+        inputs = {k: v.to(waveform.device) for k, v in inputs.items()}
+        outputs = self.model(**inputs, output_hidden_states=True)
+        return torch.stack([h.mean(dim=1) for h in outputs.hidden_states], dim=1)

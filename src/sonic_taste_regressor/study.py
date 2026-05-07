@@ -1702,6 +1702,130 @@ def _train_head_variant(
     }
 
 
+def _slice_layer_as_cache(
+    layered_cache: dict[str, Any], layer_idx: int,
+) -> dict[str, Any]:
+    """Create a cache-shaped dict whose embeddings are layer L of the layered cache.
+
+    Reuses the existing CachedEmbeddingDataset / _train_head_variant plumbing
+    by giving them per-layer slices that look indistinguishable from a regular
+    pooled cache.
+    """
+    layered = layered_cache["embeddings_layered"]
+    embedding_dim = next(iter(layered.values())).shape[-1]
+    sliced = {sid: layered[sid][layer_idx].clone() for sid in layered}
+    meta = dict(layered_cache["meta"])
+    meta["embedding_dim"] = int(embedding_dim)
+    meta["layer_idx"] = int(layer_idx)
+    return {
+        "embeddings": sliced,
+        "targets": layered_cache["targets"],
+        "masks": layered_cache["masks"],
+        "split_index": layered_cache["split_index"],
+        "meta": meta,
+    }
+
+
+def run_layer_ablation(args: argparse.Namespace) -> None:
+    """Probe each transformer layer with the same MLP head used elsewhere."""
+    from sonic_taste_regressor.cache import load_layered_cache
+
+    out = args.output_dir or Path("runs") / f"{args.encoder}_layer_ablation"
+    out.mkdir(parents=True, exist_ok=True)
+    target_names = tuple(args.targets)
+    device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+
+    layered = load_layered_cache(args.encoder, root=args.cache_root)
+    n_layers = int(layered["meta"]["n_layers"])
+    log.info("loaded layered cache for %s (%d layers, %d items)",
+             args.encoder, n_layers, layered["meta"]["n_items"])
+
+    seeds = list(args.seeds)
+    variants = list(args.variants)
+    runs: list[dict[str, Any]] = []
+    for layer_idx in range(n_layers):
+        layer_cache = _slice_layer_as_cache(layered, layer_idx)
+        for variant in variants:
+            for seed in seeds:
+                run = _train_head_variant(
+                    variant=variant,
+                    cache=layer_cache,
+                    target_names=target_names,
+                    seed=seed,
+                    epochs=args.epochs,
+                    batch_size=args.batch_size,
+                    lr=args.lr,
+                    weight_decay=args.weight_decay,
+                    hidden=args.hidden,
+                    dropout=args.dropout,
+                    early_stop_patience=args.early_stop_patience,
+                    device=device,
+                )
+                run["layer"] = int(layer_idx)
+                runs.append(run)
+                log.info("layer=%2d variant=%s seed=%d  macro r=%.4f",
+                         layer_idx, variant, seed, run["test_macro_metrics"]["pearson_r"])
+
+    # Aggregate per (layer, variant) over seeds.
+    summary_per_layer: dict[str, Any] = {}
+    for layer_idx in range(n_layers):
+        per_variant: dict[str, Any] = {}
+        for variant in variants:
+            cell = [r for r in runs if r["layer"] == layer_idx and r["variant"] == variant]
+            per_target: dict[str, dict[str, float]] = {}
+            for target in target_names:
+                per_target[target] = {}
+                for metric in METRIC_KEYS:
+                    values = [float(r["test_metrics"][target][metric]) for r in cell
+                              if not math.isnan(float(r["test_metrics"][target][metric]))]
+                    per_target[target][metric] = _stats(values) if values else {
+                        "mean": float("nan"), "std": float("nan"),
+                        "ci_low": float("nan"), "ci_high": float("nan"),
+                    }
+            macro_stats: dict[str, dict[str, float]] = {}
+            for metric in METRIC_KEYS:
+                values = [float(r["test_macro_metrics"][metric]) for r in cell]
+                macro_stats[metric] = _stats(values)
+            per_variant[variant] = {
+                "n_seeds": len(cell),
+                "test_macro_stats": macro_stats,
+                "test_metric_stats": per_target,
+            }
+        summary_per_layer[str(layer_idx)] = per_variant
+
+    summary = {
+        "kind": "layer_ablation",
+        "encoder": args.encoder,
+        "n_layers": n_layers,
+        "target_names": list(target_names),
+        "variants": variants,
+        "seeds": seeds,
+        "config": {
+            "epochs": args.epochs, "batch_size": args.batch_size, "lr": args.lr,
+            "weight_decay": args.weight_decay, "hidden": args.hidden, "dropout": args.dropout,
+            "early_stop_patience": args.early_stop_patience,
+        },
+        "summary_per_layer": summary_per_layer,
+        "runs": runs,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+    # Markdown report: compact per-layer × per-target × variant table.
+    lines = [f"# Layer Ablation ({args.encoder})", "",
+             f"{n_layers} layers  |  variants: {variants}  |  seeds: {seeds}", "",
+             "## Macro Pearson r (mean ± std across seeds)", "",
+             "| layer | " + " | ".join(variants) + " |",
+             "|---:|" + "---:|" * len(variants)]
+    for layer_idx in range(n_layers):
+        cells = []
+        for variant in variants:
+            stats = summary_per_layer[str(layer_idx)][variant]["test_macro_stats"]["pearson_r"]
+            cells.append(f"{stats['mean']:+.3f} ± {stats['std']:.3f}")
+        lines.append(f"| {layer_idx} | " + " | ".join(cells) + " |")
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
 def run_head_ablation(args: argparse.Namespace) -> None:
     """Compare three head variants (linear / mlp / heteroscedastic) on cached embeddings."""
     out = args.output_dir or Path("runs") / f"{args.encoder}_head_ablation"
@@ -2013,6 +2137,28 @@ def build_parser() -> argparse.ArgumentParser:
     head.add_argument("--device", default=None)
     head.add_argument("--output-dir", type=Path, default=None)
     head.set_defaults(func=run_head_ablation)
+
+    layer = sub.add_parser("layer-ablation",
+                           help="probe each transformer layer's pooled embedding "
+                                "(requires a layered cache built with `sonic-taste-cache --layered`)")
+    from sonic_taste_regressor.encoders import list_encoders as _list_encs_layer
+    layer.add_argument("--encoder", required=True,
+                       choices=("ast", "hubert", "mert", "clap", "omar-rq"))
+    layer.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)
+    layer.add_argument("--variants", nargs="+",
+                       choices=_PARAMETRIC_VARIANTS, default=["mlp"])
+    layer.add_argument("--seeds", nargs="+", type=int, default=[11, 22, 33])
+    layer.add_argument("--targets", nargs="+", choices=TARGETS, default=list(TARGETS))
+    layer.add_argument("--epochs", type=int, default=50)
+    layer.add_argument("--batch-size", type=int, default=32)
+    layer.add_argument("--lr", type=float, default=1e-3)
+    layer.add_argument("--weight-decay", type=float, default=1e-4)
+    layer.add_argument("--hidden", type=int, default=256)
+    layer.add_argument("--dropout", type=float, default=0.2)
+    layer.add_argument("--early-stop-patience", type=int, default=10)
+    layer.add_argument("--device", default=None)
+    layer.add_argument("--output-dir", type=Path, default=None)
+    layer.set_defaults(func=run_layer_ablation)
 
     return parser
 

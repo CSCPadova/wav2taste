@@ -60,8 +60,23 @@ class OMARRQEncoder(AudioEncoder):
     def sample_rate(self) -> int:
         return self._sr
 
+    # OMAR-RQ multifeature-25hz-fsq has 20 transformer layers (1-indexed in
+    # the extract_embeddings API). Layer 0 doesn't exist for this model.
+    N_LAYERS: int = 20
+
     def forward(self, waveform: Tensor) -> Tensor:
         # waveform: (B, T) mono float at 16 kHz.
         emb = self.model.extract_embeddings(waveform, layers=[self._layer])
         # emb: (1, B, T, C) since we pass exactly one layer.
         return emb.squeeze(0).mean(dim=1)
+
+    def forward_layered(self, waveform: Tensor) -> Tensor:
+        """Return per-layer mean-pooled embeddings: shape (B, N_LAYERS, C).
+
+        Extracts every transformer layer in a single forward via the OMAR-RQ
+        ``extract_embeddings(layers=[...])`` API.
+        """
+        layers = list(range(1, self.N_LAYERS + 1))
+        emb = self.model.extract_embeddings(waveform, layers=layers)
+        # emb: (n_layers, B, T, C). Mean-pool over time, transpose to (B, L, C).
+        return emb.mean(dim=2).permute(1, 0, 2).contiguous()
