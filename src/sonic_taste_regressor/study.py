@@ -1452,6 +1452,11 @@ def _masked_gaussian_nll(
     return (nll * mask).sum() / mask.sum().clamp(min=1.0)
 
 
+_PARAMETRIC_VARIANTS: tuple[str, ...] = ("linear", "mlp", "heteroscedastic")
+_NONPARAMETRIC_VARIANTS: tuple[str, ...] = ("knn", "gp")
+_ALL_HEAD_VARIANTS: tuple[str, ...] = _PARAMETRIC_VARIANTS + _NONPARAMETRIC_VARIANTS
+
+
 def _build_head(variant: str, embedding_dim: int, n_outputs: int, hidden: int, dropout: float) -> nn.Module:
     if variant == "linear":
         return _LinearHead(embedding_dim, n_outputs)
@@ -1460,6 +1465,104 @@ def _build_head(variant: str, embedding_dim: int, n_outputs: int, hidden: int, d
     if variant == "heteroscedastic":
         return _HeteroscedasticHead(embedding_dim, n_outputs, hidden=hidden, dropout=dropout)
     raise ValueError(f"unknown head variant {variant!r}")
+
+
+def _gather_split_xy(
+    cache: dict[str, Any], split: str, target_idx: list[int],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[str]]:
+    """Stack cached embeddings, targets, masks for one split as numpy arrays."""
+    ids = list(cache["split_index"][split])
+    emb = np.stack([np.asarray(cache["embeddings"][sid]) for sid in ids]).astype(np.float64)
+    tgt = np.stack([np.asarray(cache["targets"][sid]) for sid in ids]).astype(np.float64)[:, target_idx]
+    msk = np.stack([np.asarray(cache["masks"][sid]) for sid in ids]).astype(np.float64)[:, target_idx]
+    return emb, tgt, msk, ids
+
+
+def _fit_predict_nonparametric(
+    variant: str,
+    cache: dict[str, Any],
+    target_names: tuple[str, ...],
+    *,
+    seed: int,
+    knn_k: int = 5,
+) -> dict[str, Any]:
+    """kNN or Gaussian-process per-target regression on cached embeddings.
+
+    Trains on train+val, predicts on test. Per-target NLL uses each method's
+    natural noise model (kNN: empirical neighbor std; GP: posterior std).
+    """
+    from sklearn.gaussian_process import GaussianProcessRegressor
+    from sklearn.gaussian_process.kernels import Matern, WhiteKernel
+    from sklearn.neighbors import KNeighborsRegressor
+
+    target_idx = target_indices(target_names)
+
+    train_x, train_y, train_m, _ = _gather_split_xy(cache, "train", target_idx)
+    val_x, val_y, val_m, _ = _gather_split_xy(cache, "val", target_idx)
+    test_x, test_y, test_m, _ = _gather_split_xy(cache, "test", target_idx)
+
+    fit_x = np.concatenate([train_x, val_x], axis=0)
+    fit_y = np.concatenate([train_y, val_y], axis=0)
+    fit_m = np.concatenate([train_m, val_m], axis=0)
+
+    pred = np.zeros_like(test_y)
+    sigma = np.zeros_like(test_y)
+    for j, name in enumerate(target_names):
+        col_mask = fit_m[:, j].astype(bool)
+        if col_mask.sum() < 2:
+            pred[:, j] = float("nan")
+            sigma[:, j] = float("nan")
+            continue
+        x_fit = fit_x[col_mask]
+        y_fit = fit_y[col_mask, j]
+
+        if variant == "knn":
+            k = min(knn_k, len(x_fit))
+            model = KNeighborsRegressor(n_neighbors=k, weights="distance", metric="cosine")
+            model.fit(x_fit, y_fit)
+            pred[:, j] = model.predict(test_x)
+            # Per-query σ: take the max of (a) the std of the k retrieved
+            # neighbors and (b) the residual std of leave-one-out predictions
+            # on the fit set. Without the floor, k neighbors agreeing by chance
+            # would drive σ → 0 and inflate NLL on residuals the model didn't
+            # actually predict that confidently.
+            _, indices = model.kneighbors(test_x, n_neighbors=k, return_distance=True)
+            neighbor_y = y_fit[indices]                  # (N_test, k)
+            neighbor_std = neighbor_y.std(axis=1, ddof=0)
+            fit_pred = model.predict(x_fit)
+            resid_std = float(np.sqrt(np.mean((fit_pred - y_fit) ** 2)))
+            sigma[:, j] = np.maximum(neighbor_std, resid_std)
+        elif variant == "gp":
+            kernel = Matern(length_scale=1.0, nu=2.5) + WhiteKernel(noise_level=1e-2)
+            model = GaussianProcessRegressor(kernel=kernel, normalize_y=True, alpha=1e-6,
+                                             random_state=seed)
+            model.fit(x_fit, y_fit)
+            mu, std = model.predict(test_x, return_std=True)
+            pred[:, j] = mu.clip(0.0, 1.0)
+            sigma[:, j] = std
+        else:
+            raise ValueError(f"unsupported nonparametric variant {variant!r}")
+
+    metrics = per_column_metrics(pred, test_y, test_m, target_names=target_names)
+    macro = macro_metrics(metrics)
+
+    sigma_clip = np.maximum(sigma, 1e-3)                # avoid log(0)
+    log_var = 2.0 * np.log(sigma_clip)
+    nll = 0.5 * (np.exp(-log_var) * (pred - test_y) ** 2 + log_var + math.log(2 * math.pi))
+    nll_per_target = (nll * test_m).sum(axis=0) / np.maximum(test_m.sum(axis=0), 1.0)
+    nll_macro = float(np.nanmean(nll_per_target))
+
+    return {
+        "variant": variant,
+        "seed": seed,
+        "best_val_loss": float("nan"),
+        "test_metrics": metrics,
+        "test_macro_metrics": macro,
+        "test_nll_per_target": {t: float(v) for t, v in zip(target_names, nll_per_target)},
+        "test_nll_macro": nll_macro,
+        "mean_predicted_sigma": {t: float(np.nanmean(sigma[:, j])) for j, t in enumerate(target_names)},
+        "mean_train_resid_sigma": None,
+    }
 
 
 def _train_head_variant(
@@ -1479,6 +1582,9 @@ def _train_head_variant(
 ) -> dict[str, Any]:
     """Train one head variant for one seed; return per-target test metrics + extras."""
     set_seed(seed)
+    if variant in _NONPARAMETRIC_VARIANTS:
+        return _fit_predict_nonparametric(variant, cache, target_names, seed=seed)
+
     embedding_dim = int(cache["meta"]["embedding_dim"])
     n_outputs = len(target_names)
     target_idx = target_indices(target_names)
@@ -1888,13 +1994,13 @@ def build_parser() -> argparse.ArgumentParser:
     xmod.set_defaults(func=run_crossmodal_verify)
 
     head = sub.add_parser("head-ablation",
-                          help="compare linear / mlp / heteroscedastic heads on cached embeddings")
+                          help="compare linear / mlp / heteroscedastic / knn / gp heads on cached embeddings")
     from sonic_taste_regressor.encoders import list_encoders
     head.add_argument("--encoder", required=True, choices=list_encoders())
     head.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)
     head.add_argument("--variants", nargs="+",
-                      choices=("linear", "mlp", "heteroscedastic"),
-                      default=["linear", "mlp", "heteroscedastic"])
+                      choices=_ALL_HEAD_VARIANTS,
+                      default=list(_ALL_HEAD_VARIANTS))
     head.add_argument("--seeds", nargs="+", type=int, default=[11, 22, 33, 44, 55])
     head.add_argument("--targets", nargs="+", choices=TARGETS, default=list(TARGETS))
     head.add_argument("--epochs", type=int, default=50)
