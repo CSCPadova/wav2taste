@@ -1386,6 +1386,329 @@ def run_crossmodal_verify(args: argparse.Namespace) -> None:
     log.info("wrote %s", out / "summary.json")
 
 
+# ---------------------------------------------------------------------------
+# Head ablation: linear vs MLP vs heteroscedastic, on cached embeddings.
+# ---------------------------------------------------------------------------
+
+class _LinearHead(nn.Module):
+    """Single Linear projection from embedding to logits, then sigmoid."""
+
+    def __init__(self, embedding_dim: int, n_outputs: int) -> None:
+        super().__init__()
+        self.linear = nn.Linear(embedding_dim, n_outputs)
+
+    def forward(self, emb: Tensor) -> Tensor:
+        return torch.sigmoid(self.linear(emb))
+
+
+class _MLPHead(nn.Module):
+    """Same shape as TasteRegressor's head: Linear → GELU → Dropout → Linear → sigmoid."""
+
+    def __init__(self, embedding_dim: int, n_outputs: int, hidden: int = 256, dropout: float = 0.2) -> None:
+        super().__init__()
+        self.head = nn.Sequential(
+            nn.Linear(embedding_dim, hidden),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden, n_outputs),
+        )
+
+    def forward(self, emb: Tensor) -> Tensor:
+        return torch.sigmoid(self.head(emb))
+
+
+class _HeteroscedasticHead(nn.Module):
+    """Two-headed output: bounded mean μ ∈ [0,1] and unbounded log-variance.
+
+    Trained with masked Gaussian NLL. At inference, μ replaces the deterministic
+    prediction; predicted σ = exp(0.5 · log_var) gives per-sample uncertainty.
+    """
+
+    def __init__(self, embedding_dim: int, n_outputs: int, hidden: int = 256, dropout: float = 0.2) -> None:
+        super().__init__()
+        self.trunk = nn.Sequential(
+            nn.Linear(embedding_dim, hidden),
+            nn.GELU(),
+            nn.Dropout(dropout),
+        )
+        self.mu_head = nn.Linear(hidden, n_outputs)
+        self.log_var_head = nn.Linear(hidden, n_outputs)
+
+    def forward(self, emb: Tensor) -> tuple[Tensor, Tensor]:
+        h = self.trunk(emb)
+        mu = torch.sigmoid(self.mu_head(h))
+        # Clamp log_var to keep training stable: σ ∈ [exp(-5), exp(1)] ≈ [0.007, 2.7]
+        log_var = torch.clamp(self.log_var_head(h), min=-10.0, max=2.0)
+        return mu, log_var
+
+
+def _masked_gaussian_nll(
+    mu: Tensor, log_var: Tensor, target: Tensor, mask: Tensor,
+) -> Tensor:
+    """Mean masked Gaussian negative log likelihood."""
+    inv_var = torch.exp(-log_var)
+    nll = 0.5 * (inv_var * (mu - target).pow(2) + log_var + math.log(2 * math.pi))
+    return (nll * mask).sum() / mask.sum().clamp(min=1.0)
+
+
+def _build_head(variant: str, embedding_dim: int, n_outputs: int, hidden: int, dropout: float) -> nn.Module:
+    if variant == "linear":
+        return _LinearHead(embedding_dim, n_outputs)
+    if variant == "mlp":
+        return _MLPHead(embedding_dim, n_outputs, hidden=hidden, dropout=dropout)
+    if variant == "heteroscedastic":
+        return _HeteroscedasticHead(embedding_dim, n_outputs, hidden=hidden, dropout=dropout)
+    raise ValueError(f"unknown head variant {variant!r}")
+
+
+def _train_head_variant(
+    variant: str,
+    cache: dict[str, Any],
+    target_names: tuple[str, ...],
+    *,
+    seed: int,
+    epochs: int,
+    batch_size: int,
+    lr: float,
+    weight_decay: float,
+    hidden: int,
+    dropout: float,
+    early_stop_patience: int,
+    device: str,
+) -> dict[str, Any]:
+    """Train one head variant for one seed; return per-target test metrics + extras."""
+    set_seed(seed)
+    embedding_dim = int(cache["meta"]["embedding_dim"])
+    n_outputs = len(target_names)
+    target_idx = target_indices(target_names)
+    head = _build_head(variant, embedding_dim, n_outputs, hidden, dropout).to(device)
+    optimizer = optim.AdamW(head.parameters(), lr=lr, weight_decay=weight_decay)
+
+    train_ds = CachedEmbeddingDataset(cache, "train")
+    val_ds = CachedEmbeddingDataset(cache, "val")
+    test_ds = CachedEmbeddingDataset(cache, "test")
+    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, collate_fn=cached_collate)
+    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, collate_fn=cached_collate)
+    test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False, collate_fn=cached_collate)
+
+    is_hetero = variant == "heteroscedastic"
+
+    def _step_loss(emb: Tensor, tgt: Tensor, msk: Tensor) -> Tensor:
+        if is_hetero:
+            mu, log_var = head(emb)
+            return _masked_gaussian_nll(mu, log_var, tgt, msk)
+        pred = head(emb)
+        return masked_mse(pred, tgt, msk)
+
+    @torch.no_grad()
+    def _predict(loader: DataLoader) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray | None]:
+        head.eval()
+        preds: list[Tensor] = []
+        targs: list[Tensor] = []
+        masks: list[Tensor] = []
+        sigmas: list[Tensor] = []
+        for batch in loader:
+            emb = batch["embedding"].to(device)
+            tgt = batch["targets"][:, target_idx].to(device)
+            msk = batch["mask"][:, target_idx].to(device)
+            if is_hetero:
+                mu, log_var = head(emb)
+                preds.append(mu.cpu())
+                sigmas.append(torch.exp(0.5 * log_var).cpu())
+            else:
+                preds.append(head(emb).cpu())
+            targs.append(tgt.cpu())
+            masks.append(msk.cpu())
+        sig = torch.cat(sigmas).numpy() if sigmas else None
+        return (
+            torch.cat(preds).numpy(),
+            torch.cat(targs).numpy(),
+            torch.cat(masks).numpy(),
+            sig,
+        )
+
+    best_val = float("inf")
+    best_state: dict[str, Tensor] | None = None
+    no_improve = 0
+    for _ in range(1, epochs + 1):
+        head.train()
+        for batch in train_loader:
+            emb = batch["embedding"].to(device)
+            tgt = batch["targets"][:, target_idx].to(device)
+            msk = batch["mask"][:, target_idx].to(device)
+            loss = _step_loss(emb, tgt, msk)
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+        # Val criterion: MSE for fair early-stop comparison across variants.
+        head.eval()
+        val_pred, val_tgt, val_msk, _ = _predict(val_loader)
+        val_loss = float(((val_pred - val_tgt) ** 2 * val_msk).sum() / max(val_msk.sum(), 1.0))
+        if val_loss < best_val - 1e-6:
+            best_val = val_loss
+            best_state = {k: v.detach().clone() for k, v in head.state_dict().items()}
+            no_improve = 0
+        else:
+            no_improve += 1
+            if no_improve >= early_stop_patience:
+                break
+
+    if best_state is not None:
+        head.load_state_dict(best_state)
+
+    test_pred, test_tgt, test_msk, test_sigma = _predict(test_loader)
+    metrics = per_column_metrics(test_pred, test_tgt, test_msk, target_names=target_names)
+    macro = macro_metrics(metrics)
+
+    # Comparable test NLL across variants. For deterministic heads, assume
+    # σ² = train residual variance per target so they get a fair calibration
+    # score; for the heteroscedastic head, use the predicted log-variance.
+    train_pred, train_tgt, train_msk, _ = _predict(train_loader)
+    train_residuals = (train_pred - train_tgt) ** 2 * train_msk
+    train_resid_var = (train_residuals.sum(axis=0) / np.maximum(train_msk.sum(axis=0), 1.0)).clip(min=1e-4)
+
+    if is_hetero and test_sigma is not None:
+        log_var_test = 2.0 * np.log(test_sigma + 1e-12)
+        nll = 0.5 * (np.exp(-log_var_test) * (test_pred - test_tgt) ** 2 + log_var_test + math.log(2 * math.pi))
+    else:
+        log_var_test = np.broadcast_to(np.log(train_resid_var), test_pred.shape)
+        nll = 0.5 * (np.exp(-log_var_test) * (test_pred - test_tgt) ** 2 + log_var_test + math.log(2 * math.pi))
+    nll_per_target = (nll * test_msk).sum(axis=0) / np.maximum(test_msk.sum(axis=0), 1.0)
+    nll_macro = float(np.nanmean(nll_per_target))
+
+    return {
+        "variant": variant,
+        "seed": seed,
+        "best_val_loss": best_val,
+        "test_metrics": metrics,
+        "test_macro_metrics": macro,
+        "test_nll_per_target": {t: float(v) for t, v in zip(target_names, nll_per_target)},
+        "test_nll_macro": nll_macro,
+        "mean_predicted_sigma": (
+            None if test_sigma is None
+            else {t: float(np.nanmean(test_sigma[:, j])) for j, t in enumerate(target_names)}
+        ),
+        "mean_train_resid_sigma": (
+            {t: float(np.sqrt(v)) for t, v in zip(target_names, train_resid_var)}
+            if not is_hetero else None
+        ),
+    }
+
+
+def run_head_ablation(args: argparse.Namespace) -> None:
+    """Compare three head variants (linear / mlp / heteroscedastic) on cached embeddings."""
+    out = args.output_dir or Path("runs") / f"{args.encoder}_head_ablation"
+    out.mkdir(parents=True, exist_ok=True)
+    target_names = tuple(args.targets)
+    device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+    cache = load_cache(args.encoder, root=args.cache_root)
+
+    variants = list(args.variants)
+    seeds = list(args.seeds)
+    runs: list[dict[str, Any]] = []
+    for variant in variants:
+        for seed in seeds:
+            run = _train_head_variant(
+                variant=variant,
+                cache=cache,
+                target_names=target_names,
+                seed=seed,
+                epochs=args.epochs,
+                batch_size=args.batch_size,
+                lr=args.lr,
+                weight_decay=args.weight_decay,
+                hidden=args.hidden,
+                dropout=args.dropout,
+                early_stop_patience=args.early_stop_patience,
+                device=device,
+            )
+            runs.append(run)
+            log.info("variant=%s seed=%d macro r=%.4f NLL=%.4f", variant, seed,
+                     run["test_macro_metrics"]["pearson_r"], run["test_nll_macro"])
+
+    # Aggregate across seeds per variant.
+    summary_per_variant: dict[str, Any] = {}
+    for variant in variants:
+        variant_runs = [r for r in runs if r["variant"] == variant]
+        per_target_stats: dict[str, dict[str, dict[str, float]]] = {}
+        for target in target_names:
+            per_target_stats[target] = {}
+            for metric in METRIC_KEYS:
+                values = [float(r["test_metrics"][target][metric]) for r in variant_runs
+                          if not math.isnan(float(r["test_metrics"][target][metric]))]
+                per_target_stats[target][metric] = _stats(values) if values else {
+                    "mean": float("nan"), "std": float("nan"), "ci_low": float("nan"), "ci_high": float("nan"),
+                }
+        macro_stats: dict[str, dict[str, float]] = {}
+        for metric in METRIC_KEYS:
+            values = [float(r["test_macro_metrics"][metric]) for r in variant_runs]
+            macro_stats[metric] = _stats(values)
+        nll_values = [float(r["test_nll_macro"]) for r in variant_runs]
+        nll_stats = _stats(nll_values)
+        nll_per_target = {
+            t: _stats([float(r["test_nll_per_target"][t]) for r in variant_runs])
+            for t in target_names
+        }
+        summary_per_variant[variant] = {
+            "n_seeds": len(variant_runs),
+            "test_macro_stats": macro_stats,
+            "test_metric_stats": per_target_stats,
+            "test_nll_macro_stats": nll_stats,
+            "test_nll_per_target_stats": nll_per_target,
+        }
+
+    summary = {
+        "kind": "head_ablation",
+        "encoder": args.encoder,
+        "target_names": list(target_names),
+        "variants": variants,
+        "seeds": seeds,
+        "config": {
+            "epochs": args.epochs,
+            "batch_size": args.batch_size,
+            "lr": args.lr,
+            "weight_decay": args.weight_decay,
+            "hidden": args.hidden,
+            "dropout": args.dropout,
+            "early_stop_patience": args.early_stop_patience,
+        },
+        "summary_per_variant": summary_per_variant,
+        "runs": runs,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+    # Markdown report.
+    lines = [f"# Head Ablation ({args.encoder})", "",
+             f"Variants: {', '.join(variants)}  |  Seeds: {seeds}", "",
+             "## Macro Pearson r (mean ± std across seeds)", "",
+             "| variant | macro r | macro RMSE | macro NLL |",
+             "|---|---:|---:|---:|"]
+    for variant in variants:
+        s = summary_per_variant[variant]
+        r = s["test_macro_stats"]["pearson_r"]
+        rmse = s["test_macro_stats"]["rmse"]
+        nll = s["test_nll_macro_stats"]
+        lines.append(
+            f"| {variant} | {r['mean']:+.3f} ± {r['std']:.3f} | "
+            f"{rmse['mean']:.3f} ± {rmse['std']:.3f} | "
+            f"{nll['mean']:+.3f} ± {nll['std']:.3f} |"
+        )
+
+    lines += ["", "## Per-target Pearson r (mean ± std across seeds)", "",
+              "| variant | " + " | ".join(target_names) + " |",
+              "|---|" + "---:|" * len(target_names)]
+    for variant in variants:
+        s = summary_per_variant[variant]
+        cells = []
+        for t in target_names:
+            stats = s["test_metric_stats"][t]["pearson_r"]
+            cells.append(f"{stats['mean']:+.3f} ± {stats['std']:.3f}")
+        lines.append(f"| {variant} | " + " | ".join(cells) + " |")
+
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
 def run_adaptation(args: argparse.Namespace) -> None:
     out = args.output_dir or Path("runs") / "adaptation_study"
     out.mkdir(parents=True, exist_ok=True)
@@ -1562,6 +1885,27 @@ def build_parser() -> argparse.ArgumentParser:
     xmod.add_argument("--device", default=None)
     xmod.add_argument("--output-dir", type=Path, default=None)
     xmod.set_defaults(func=run_crossmodal_verify)
+
+    head = sub.add_parser("head-ablation",
+                          help="compare linear / mlp / heteroscedastic heads on cached embeddings")
+    from sonic_taste_regressor.encoders import list_encoders
+    head.add_argument("--encoder", required=True, choices=list_encoders())
+    head.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)
+    head.add_argument("--variants", nargs="+",
+                      choices=("linear", "mlp", "heteroscedastic"),
+                      default=["linear", "mlp", "heteroscedastic"])
+    head.add_argument("--seeds", nargs="+", type=int, default=[11, 22, 33, 44, 55])
+    head.add_argument("--targets", nargs="+", choices=TARGETS, default=list(TARGETS))
+    head.add_argument("--epochs", type=int, default=50)
+    head.add_argument("--batch-size", type=int, default=32)
+    head.add_argument("--lr", type=float, default=1e-3)
+    head.add_argument("--weight-decay", type=float, default=1e-4)
+    head.add_argument("--hidden", type=int, default=256)
+    head.add_argument("--dropout", type=float, default=0.2)
+    head.add_argument("--early-stop-patience", type=int, default=10)
+    head.add_argument("--device", default=None)
+    head.add_argument("--output-dir", type=Path, default=None)
+    head.set_defaults(func=run_head_ablation)
 
     return parser
 
