@@ -33,6 +33,7 @@ from sonic_taste_regressor.eval import predict_checkpoint
 from sonic_taste_regressor.losses import freq_balanced_weights, masked_mse, weighted_masked_mse
 from sonic_taste_regressor.metrics import METRIC_KEYS, format_table, macro_metrics, per_column_metrics
 from sonic_taste_regressor.train import (
+    CachedEmbeddingDataset,
     TrainConfig,
     cached_collate,
     dataset_masks,
