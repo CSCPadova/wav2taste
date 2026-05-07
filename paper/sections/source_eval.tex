@@ -1,7 +1,14 @@
 \section{Source-Aware Evaluation and Label Noise}
 \label{sec:source}
 
-The test set is composed of 20 real-music clips (\emph{valentina}) and 20 generated-music clips (\emph{tasty-musicgen}); aggregate metrics could mask source-specific failure. Table~\ref{tab:source-eval} reports macro Pearson $r$ for the headline configurations broken down by source.
+The test set is composed of 20 real-music clips (\emph{valentina}) and 20 generated-music clips (\emph{tasty-musicgen}); aggregate metrics could mask source-specific failure. Figure~\ref{fig:ceiling} shows the per-taste-per-source breakdown alongside the inter-rater $r$ ceilings from Section~\ref{sec:ceiling}, and Table~\ref{tab:source-eval} reports the corresponding macro Pearson $r$.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/F3_ceiling.pdf}
+\caption{Per-taste, per-source test Pearson $r$ for four headline configurations. Dashed lines mark the inter-rater $r$ ceiling for that (source, taste) cell from Tables~\ref{tab:ceiling-valentina}--\ref{tab:ceiling-musicgen} (\emph{spicy} on tasty-musicgen has no measurement so no line is drawn). The two panels share a y-axis to make the $\sim 2$--$3\times$ ceiling differential between sources directly comparable: tasty-musicgen ceilings sit at $0.12$--$0.39$, valentina ceilings at $0.49$--$0.71$. Models routinely exceed individual-rater agreement on tasty-musicgen because the consensus there is a much weaker signal than on valentina.}
+\label{fig:ceiling}
+\end{figure}
 
 \begin{table}[h]
 \centering

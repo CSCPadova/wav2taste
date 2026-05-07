@@ -8,3 +8,7 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Paper: transient mirror of cluster summary.json files for figure generation.
+# Pull via paper/fetch_runs.sh; do not commit.
+paper/runs_local/

@@ -37,6 +37,13 @@ encoder & centroid & rolloff & bandwidth & flatness & ZCR & RMS & tempo & HNR & 
 \label{tab:probes}
 \end{table}
 
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/F7_psychoacoustic.pdf}
+\caption{Heatmap of held-out probe $R^2$ from Table~\ref{tab:probes}, with a divergent colormap centered at zero. The catastrophic \textsc{PANNs} row (deep blue across most features), the strong \textsc{AST} / \textsc{EnCodec} / \textsc{MFCC} rows, and the universally weak tempo column are visible at a glance.}
+\label{fig:probes}
+\end{figure}
+
 Three patterns line up with the headline benchmark from Section~\ref{sec:headline}.
 
 \paragraph{The taste-strong encoders are the spectrum-strong encoders.} \textsc{AST}, \textsc{VGGish}, \textsc{MFCC}, and \textsc{EnCodec} all preserve at least four of the five spectral descriptors (centroid, rolloff, bandwidth, flatness, contrast) at $R^2 > 0.5$, and the same four are the encoders that beat the prior baseline on every aggregate metric. \textsc{AST} wins outright on five of the nine features (centroid 0.87, flatness 0.78, ZCR 0.81, contrast 0.76, plus rolloff and bandwidth $\approx 0.81$). \textsc{EnCodec}, perhaps surprisingly, wins on RMS (0.987) and HNR ($+0.288$, the only encoder with a positive HNR probe at all) --- the codec representation is the only one that linearly preserves harmonicity.
@@ -71,6 +78,13 @@ We compute pairwise linear Centered Kernel Alignment (Kornblith et~al.\ 2019) be
 \caption{Pairwise linear CKA on the test split ($n=40$). Bold marks the highest off-diagonal entry per row.}
 \label{tab:cka}
 \end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/cka_heatmap.png}
+\caption{Pairwise linear CKA from Table~\ref{tab:cka} (auto-produced by \texttt{study\_cka.sh}). The AudioSet triangle (\textsc{AST} / \textsc{VGGish} / \textsc{PANNs}) and the codec/quantization cluster (\textsc{EnCodec} / \textsc{Omar-RQ} / \textsc{MFCC}) are visible as the two yellow blocks; \textsc{HuBERT} is far from every cluster (deep purple row/column).}
+\label{fig:cka}
+\end{figure}
 
 Two structural facts:
 
@@ -116,6 +130,13 @@ spectral color   & $\alpha$ (pink to white)  & 0.50 & \textbf{0.75} \\
 \caption{Cross-modal correspondence verification: fraction of literature-predicted (taste, parameter-sign) pairs whose Spearman $\rho$ in the model's predictions has the predicted sign. Five stimulus families, two encoders.}
 \label{tab:crossmodal-summary}
 \end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/F6_crossmodal.pdf}
+\caption{Predicted taste responses to synthetic stimuli, per family per encoder. Top row: \textsc{AST}; bottom row: \textsc{VGGish}. Green-bordered panels are perfect literature agreement; red-bordered panels are total miss. \textsc{AST}'s two-tone consonance panel (top, second column) is the strongest finding: predicted \emph{sweet} (red) sits highest at every consonance value, while \emph{bitter} (gray), \emph{sour} (green), and \emph{salty} (blue) trend downward as consonance increases --- exactly the Spence (2011) prediction. The inharmonicity panels (red borders) show flat or wrong-signed responses: this is the failure mode the paper does not hide.}
+\label{fig:crossmodal}
+\end{figure}
 
 Two of the five families produce strong agreement; two fail.
 

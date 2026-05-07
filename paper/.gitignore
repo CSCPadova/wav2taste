@@ -9,3 +9,7 @@
 *.fls
 *.fdb_latexmk
 *.nav
+
+# Figure PDFs are committed (sources for the paper); the build artifact
+# main.pdf stays ignored above.
+!figures/*.pdf
