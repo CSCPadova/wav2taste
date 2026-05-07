@@ -22,10 +22,13 @@ from sonic_taste_regressor.constants import TARGETS
 log = logging.getLogger(__name__)
 
 METRICS = (
-    ("pearson_r", "Pearson r", True),   # higher is better
-    ("mae",       "MAE",       False),
-    ("rmse",      "RMSE",      False),
+    ("pearson_r",  "Pearson r",  True),   # higher is better
+    ("spearman_r", "Spearman r", True),
+    ("mae",        "MAE",        False),
+    ("rmse",       "RMSE",       False),
 )
+
+_SIGNED_METRICS = ("pearson_r", "spearman_r")
 
 
 def _load(path: Path) -> dict[str, Any] | None:
@@ -43,12 +46,12 @@ def _test_metrics(summary: dict[str, Any]) -> dict[str, dict[str, float]] | None
 def _fmt(v: float | None, metric: str) -> str:
     if v is None or (isinstance(v, float) and math.isnan(v)):
         return "—"
-    return f"{v:+.3f}" if metric == "pearson_r" else f"{v:.3f}"
+    return f"{v:+.3f}" if metric in _SIGNED_METRICS else f"{v:.3f}"
 
 
 def _fmt_tex(v: float | None, metric: str) -> str:
     return "--" if v is None or (isinstance(v, float) and math.isnan(v)) else (
-        f"{v:+.3f}" if metric == "pearson_r" else f"{v:.3f}"
+        f"{v:+.3f}" if metric in _SIGNED_METRICS else f"{v:.3f}"
     )
 
 

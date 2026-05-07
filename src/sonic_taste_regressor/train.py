@@ -73,13 +73,17 @@ class TrainConfig:
     lora_rank: int = 8
     lora_alpha: int = 16
     lora_dropout: float = 0.1
+    # When set, replaces the cache's split_index for "train"/"val"/"test" with
+    # caller-supplied id lists. Used by k-fold to reuse a single cache across
+    # folds without rebuilding embeddings.
+    split_overrides: dict[str, list[str]] | None = None
 
 
 class CachedEmbeddingDataset(Dataset):
     """Reads precomputed embeddings + masked targets from the cache."""
 
-    def __init__(self, cache: dict, split: str) -> None:
-        self.ids = cache["split_index"][split]
+    def __init__(self, cache: dict, split: str, ids: list[str] | None = None) -> None:
+        self.ids = list(ids) if ids is not None else list(cache["split_index"][split])
         self.emb = cache["embeddings"]
         self.tgt = cache["targets"]
         self.msk = cache["masks"]
@@ -291,19 +295,30 @@ def train_one_run(cfg: TrainConfig) -> dict:
             n_outputs=len(cfg.target_names),
             freeze_encoder=True,
         ).to(device)
+
+        def _ids_for(split_name: str) -> list[str] | None:
+            if cfg.split_overrides is None:
+                return None
+            return cfg.split_overrides.get(split_name)
+
         train_loader = DataLoader(
-            CachedEmbeddingDataset(cache, "train"),
+            CachedEmbeddingDataset(cache, "train", ids=_ids_for("train")),
             batch_size=cfg.batch_size, shuffle=True, collate_fn=cached_collate,
         )
         val_loader = DataLoader(
-            CachedEmbeddingDataset(cache, "val"),
+            CachedEmbeddingDataset(cache, "val", ids=_ids_for("val")),
             batch_size=cfg.batch_size, shuffle=False, collate_fn=cached_collate,
         )
         test_loader = DataLoader(
-            CachedEmbeddingDataset(cache, "test"),
+            CachedEmbeddingDataset(cache, "test", ids=_ids_for("test")),
             batch_size=cfg.batch_size, shuffle=False, collate_fn=cached_collate,
         )
     else:
+        if cfg.split_overrides is not None:
+            raise ValueError(
+                "split_overrides is only supported with use_cache=True (frozen tune mode); "
+                "k-fold over raw audio would need encoder re-runs per fold.",
+            )
         encoder = build_encoder(cfg.encoder)
         if tune_mode == "lora":
             apply_lora(

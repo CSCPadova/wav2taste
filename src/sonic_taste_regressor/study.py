@@ -646,6 +646,745 @@ def run_imbalance(args: argparse.Namespace) -> None:
     log.info("wrote %s", out / "summary.json")
 
 
+def run_human_ceiling(args: argparse.Namespace) -> None:
+    """Compare model Pearson r against per-source inter-rater agreement.
+
+    Pulls the ceilings from `inter_rater.INTER_RATER_R` (single source of truth).
+    Cells with no human-ceiling measurement (brayan, tasty-musicgen→spicy) are
+    listed under `unavailable_cells` and excluded from per-cell ratios.
+    """
+    from sonic_taste_regressor.inter_rater import (
+        INTER_RATER_R,
+        SOURCES_WITHOUT_CEILING,
+        ceiling_for,
+        pairwise_ceiling_for,
+    )
+
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    bundles = [attach_sources(load_prediction_bundle(path)) for path in args.predictions]
+    if args.labels is not None and len(args.labels) != len(args.predictions):
+        raise ValueError("--labels must have the same length as --predictions")
+    labels = args.labels or [bundle.label or path.stem for bundle, path in zip(bundles, args.predictions)]
+
+    rows: list[dict[str, Any]] = []
+    unavailable: list[dict[str, str]] = []
+    for bundle, label in zip(bundles, labels):
+        bundle.label = label
+        by_src = metrics_by_source(bundle)
+        for source, src_payload in by_src.items():
+            metrics = src_payload["metrics"]
+            for taste in bundle.target_names:
+                model_r = metrics.get(taste, {}).get("pearson_r")
+                ceil = ceiling_for(source, taste)
+                pair_ceil = pairwise_ceiling_for(source, taste)
+                if ceil is None:
+                    unavailable.append({"label": label, "source": source, "taste": taste,
+                                        "reason": "no inter-rater data"})
+                    continue
+                if model_r is None or (isinstance(model_r, float) and math.isnan(model_r)):
+                    rows.append({"label": label, "source": source, "taste": taste,
+                                 "model_r": None, "inter_rater_r": ceil,
+                                 "inter_rater_r_pairwise": pair_ceil,
+                                 "ratio": None, "n": metrics[taste]["n"]})
+                    continue
+                ratio = float(model_r) / ceil if ceil > 0 else float("nan")
+                rows.append({
+                    "label": label, "source": source, "taste": taste,
+                    "model_r": float(model_r),
+                    "inter_rater_r": ceil,
+                    "inter_rater_r_pairwise": pair_ceil,
+                    "ratio": ratio,
+                    "n": metrics[taste]["n"],
+                })
+
+    summary = {
+        "kind": "human_ceiling",
+        "rows": rows,
+        "unavailable_cells": unavailable,
+        "sources_without_ceiling": list(SOURCES_WITHOUT_CEILING),
+        "ceiling_table": INTER_RATER_R,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+    lines = ["# Model vs. Human Ceiling", "", "## Per-(label, source, taste)", "",
+             "| label | source | taste | model r | inter-rater r | ratio | n |",
+             "|---|---|---|---:|---:|---:|---:|"]
+    for r in rows:
+        mr = _metric_fmt("pearson_r", r["model_r"])
+        cr = _metric_fmt("pearson_r", r["inter_rater_r"])
+        ratio = _metric_fmt("ratio", r["ratio"]) if r["ratio"] is not None else "—"
+        lines.append(f"| {r['label']} | {r['source']} | {r['taste']} | {mr} | {cr} | {ratio} | {r['n']} |")
+    if unavailable:
+        lines += ["", "## Unavailable cells (skipped)", ""]
+        for cell in unavailable:
+            lines.append(f"- {cell['label']} / {cell['source']} / {cell['taste']}: {cell['reason']}")
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_permutation_test(args: argparse.Namespace) -> None:
+    """Per-target permutation null: shuffle targets and recompute Pearson r."""
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    bundle = load_prediction_bundle(args.predictions)
+    rng = np.random.default_rng(args.seed)
+    rows: dict[str, dict[str, float]] = {}
+    for j, taste in enumerate(bundle.target_names):
+        m = bundle.masks[:, j].astype(bool)
+        n = int(m.sum())
+        if n < 2:
+            rows[taste] = {"n": n, "observed_r": float("nan"), "p_value": float("nan"),
+                           "null_mean": float("nan"), "null_std": float("nan")}
+            continue
+        p, t = bundle.predictions[m, j], bundle.targets[m, j]
+        observed = float(np.corrcoef(p, t)[0, 1]) if np.std(p) > 1e-8 and np.std(t) > 1e-8 else float("nan")
+        null = np.empty(args.n_permutations, dtype=np.float64)
+        for k in range(args.n_permutations):
+            shuffled = rng.permutation(t)
+            if np.std(shuffled) < 1e-8:
+                null[k] = float("nan")
+            else:
+                null[k] = float(np.corrcoef(p, shuffled)[0, 1])
+        finite = null[np.isfinite(null)]
+        if not np.isfinite(observed) or finite.size == 0:
+            p_value = float("nan")
+        else:
+            p_value = float((np.abs(finite) >= abs(observed)).mean())
+        rows[taste] = {
+            "n": n,
+            "observed_r": observed,
+            "p_value": p_value,
+            "null_mean": float(finite.mean()) if finite.size else float("nan"),
+            "null_std": float(finite.std()) if finite.size else float("nan"),
+        }
+
+    summary = {
+        "kind": "permutation_test",
+        "predictions": str(args.predictions),
+        "label": bundle.label,
+        "n_permutations": args.n_permutations,
+        "seed": args.seed,
+        "per_target": rows,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+    lines = ["# Permutation Test (label-shuffle null)", "",
+             f"Bundle: `{args.predictions}` | n={args.n_permutations} | seed={args.seed}", "",
+             "| target | n | observed r | null mean | null std | p-value |",
+             "|---|---:|---:|---:|---:|---:|"]
+    for taste, row in rows.items():
+        lines.append(
+            f"| {taste} | {row['n']} | {_metric_fmt('pearson_r', row['observed_r'])} | "
+            f"{_metric_fmt('pearson_r', row['null_mean'])} | {_metric_fmt('mae', row['null_std'])} | "
+            f"{row['p_value']:.4f} |"
+        )
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
+_RETRIEVAL_QUERIES: dict[str, dict[str, float]] = {
+    "dessert":         {"sweet": 0.9, "bitter": 0.1, "salty": 0.1, "sour": 0.2, "spicy": 0.0},
+    "dark-chocolate":  {"sweet": 0.5, "bitter": 0.8, "salty": 0.0, "sour": 0.1, "spicy": 0.0},
+    "umami-savory":    {"sweet": 0.1, "bitter": 0.4, "salty": 0.7, "sour": 0.2, "spicy": 0.2},
+    "citrus":          {"sweet": 0.3, "bitter": 0.1, "salty": 0.0, "sour": 0.9, "spicy": 0.1},
+    "chili-burn":      {"sweet": 0.0, "bitter": 0.4, "salty": 0.3, "sour": 0.1, "spicy": 0.95},
+}
+
+
+def _parse_custom_query(items: list[str]) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for item in items:
+        if "=" not in item:
+            raise ValueError(f"--custom expects taste=value pairs, got {item!r}")
+        k, v = item.split("=", 1)
+        if k not in TARGETS:
+            raise ValueError(f"unknown taste {k!r}; choose from {TARGETS}")
+        out[k] = float(v)
+    return out
+
+
+def _ndcg_at_k(relevance: np.ndarray, k: int) -> float:
+    """NDCG with relevance scores in [0, 1]; higher = better."""
+    k = min(k, relevance.size)
+    if k == 0:
+        return float("nan")
+    discounts = 1.0 / np.log2(np.arange(2, k + 2))
+    dcg = float((relevance[:k] * discounts).sum())
+    ideal = np.sort(relevance)[::-1][:k]
+    idcg = float((ideal * discounts).sum())
+    return dcg / idcg if idcg > 0 else float("nan")
+
+
+def run_retrieval(args: argparse.Namespace) -> None:
+    """Retrieve test items by predicted taste profile and score against ground truth."""
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    bundle = load_prediction_bundle(args.predictions)
+    target_idx = {t: i for i, t in enumerate(bundle.target_names)}
+
+    queries: dict[str, dict[str, float]] = {}
+    if args.query:
+        for name in args.query:
+            if name not in _RETRIEVAL_QUERIES:
+                raise ValueError(f"unknown query {name!r}; choices: {list(_RETRIEVAL_QUERIES)}")
+            queries[name] = _RETRIEVAL_QUERIES[name]
+    if args.custom:
+        queries["custom"] = _parse_custom_query(args.custom)
+    if not queries:
+        queries = dict(_RETRIEVAL_QUERIES)
+
+    ks = args.k or [5, 10, 20]
+
+    results: dict[str, dict[str, Any]] = {}
+    for qname, profile in queries.items():
+        # Build a (n_targets,) vector aligned with bundle.target_names
+        q_vec = np.zeros(len(bundle.target_names), dtype=np.float32)
+        active = np.zeros(len(bundle.target_names), dtype=bool)
+        for taste, val in profile.items():
+            if taste in target_idx:
+                q_vec[target_idx[taste]] = val
+                active[target_idx[taste]] = True
+        # Predicted distance: L2 over active dims
+        diff = bundle.predictions - q_vec
+        if active.any():
+            diff = diff[:, active]
+        pred_dist = np.linalg.norm(diff, axis=1)
+        order = np.argsort(pred_dist)  # ascending: closest first
+
+        # Ground-truth distance: ignore items whose mask is 0 on any active dim
+        gt_diff = bundle.targets - q_vec
+        if active.any():
+            gt_diff = gt_diff[:, active]
+            mask_active = bundle.masks[:, active].all(axis=1).astype(bool)
+        else:
+            mask_active = np.ones(len(bundle.ids), dtype=bool)
+        gt_dist = np.linalg.norm(gt_diff, axis=1)
+
+        # Continuous relevance: 1 - normalized gt distance, only for items with full ground truth
+        if mask_active.any():
+            max_d = gt_dist[mask_active].max() + 1e-9
+            relevance = np.where(mask_active, 1.0 - gt_dist / max_d, 0.0)
+        else:
+            relevance = np.zeros_like(gt_dist)
+
+        per_k: dict[str, dict[str, float]] = {}
+        median_gt = float(np.median(gt_dist[mask_active])) if mask_active.any() else float("nan")
+        for k in ks:
+            k = min(int(k), len(order))
+            top_idx = order[:k]
+            top_relevant_mask = mask_active[top_idx]
+            if top_relevant_mask.sum() == 0:
+                precision = float("nan")
+            else:
+                gt_top = gt_dist[top_idx][top_relevant_mask]
+                precision = float((gt_top <= median_gt).mean()) if not math.isnan(median_gt) else float("nan")
+            ndcg = _ndcg_at_k(relevance[order], k)
+            per_k[f"k={k}"] = {"precision": precision, "ndcg": ndcg}
+
+        top5_examples = []
+        for idx in order[:5]:
+            top5_examples.append({
+                "id": bundle.ids[idx],
+                "predicted": {bundle.target_names[j]: float(bundle.predictions[idx, j])
+                              for j in range(len(bundle.target_names))},
+                "ground_truth": {
+                    bundle.target_names[j]: (
+                        float(bundle.targets[idx, j])
+                        if bool(bundle.masks[idx, j]) else None
+                    )
+                    for j in range(len(bundle.target_names))
+                },
+            })
+
+        results[qname] = {
+            "profile": profile,
+            "metrics": per_k,
+            "top5": top5_examples,
+        }
+
+    summary = {
+        "kind": "retrieval",
+        "predictions": str(args.predictions),
+        "label": bundle.label,
+        "queries": list(queries.keys()),
+        "results": results,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+    lines = ["# Retrieval by Taste Profile", "", f"Bundle: `{args.predictions}`  |  Label: `{bundle.label}`", ""]
+    for qname, payload in results.items():
+        lines += [f"## Query: `{qname}`",
+                  "Profile: " + ", ".join(f"{k}={v:.2f}" for k, v in payload["profile"].items()), "",
+                  "| k | Precision@k | NDCG@k |",
+                  "|---:|---:|---:|"]
+        for kkey, ms in payload["metrics"].items():
+            lines.append(f"| {kkey} | {_metric_fmt('mae', ms['precision'])} | {_metric_fmt('mae', ms['ndcg'])} |")
+        lines += ["", "Top-5 retrieved (ids):",
+                  ", ".join(item["id"] for item in payload["top5"]), ""]
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_cka(args: argparse.Namespace) -> None:
+    """Pairwise linear CKA between cached encoder embeddings on the test split."""
+    from sonic_taste_regressor.cka import pairwise_cka
+
+    out = args.output_dir or Path("runs") / ("cka_" + "_".join(args.encoders))
+    out.mkdir(parents=True, exist_ok=True)
+    caches = {enc: load_cache(enc, root=args.cache_root) for enc in args.encoders}
+    test_ids = caches[args.encoders[0]]["split_index"][args.split]
+    common = set(test_ids)
+    for cache in caches.values():
+        common &= set(cache["split_index"][args.split])
+    common_ids = [sid for sid in test_ids if sid in common]
+    if not common_ids:
+        raise RuntimeError(f"no common ids on split={args.split} across encoders {args.encoders}")
+    embeddings = {}
+    for enc, cache in caches.items():
+        emb = np.stack([np.asarray(cache["embeddings"][sid]) for sid in common_ids])
+        embeddings[enc] = emb
+    names, mat = pairwise_cka(embeddings)
+
+    summary = {
+        "kind": "cka",
+        "encoders": names,
+        "split": args.split,
+        "n_items": len(common_ids),
+        "matrix": mat.tolist(),
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+    lines = ["# Linear CKA between encoder embeddings", "",
+             f"Split: `{args.split}`  |  n items: {len(common_ids)}", "",
+             "| | " + " | ".join(names) + " |",
+             "|---|" + "---:|" * len(names)]
+    for i, name in enumerate(names):
+        cells = [f"{mat[i, j]:.3f}" for j in range(len(names))]
+        lines.append(f"| {name} | " + " | ".join(cells) + " |")
+    (out / "report.md").write_text("\n".join(lines))
+
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        fig, ax = plt.subplots(figsize=(1.0 + 0.7 * len(names), 0.8 + 0.6 * len(names)))
+        im = ax.imshow(mat, vmin=0.0, vmax=1.0, cmap="viridis")
+        ax.set_xticks(range(len(names)))
+        ax.set_yticks(range(len(names)))
+        ax.set_xticklabels(names, rotation=45, ha="right")
+        ax.set_yticklabels(names)
+        for i in range(len(names)):
+            for j in range(len(names)):
+                ax.text(j, i, f"{mat[i, j]:.2f}", ha="center", va="center", color="white", fontsize=8)
+        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+        ax.set_title(f"Linear CKA ({args.split}, n={len(common_ids)})")
+        fig.tight_layout()
+        fig.savefig(out / "heatmap.png", dpi=150)
+        plt.close(fig)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("CKA heatmap not produced: %s", exc)
+
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_psychoacoustic_probe(args: argparse.Namespace) -> None:
+    """Train per-encoder Ridge probes from cached embeddings to psychoacoustic features."""
+    from sonic_taste_regressor.probes import (
+        FEATURE_NAMES,
+        build_feature_cache,
+        load_feature_cache,
+        probe_encoder,
+    )
+
+    out = args.output_dir or Path("runs") / "psychoacoustic_probe"
+    out.mkdir(parents=True, exist_ok=True)
+
+    try:
+        feature_cache = load_feature_cache(args.cache_root)
+        log.info("loaded existing psychoacoustic feature cache (%d items)",
+                 len(feature_cache.features))
+    except FileNotFoundError:
+        log.info("building psychoacoustic feature cache (one-time per dataset)...")
+        feature_cache = build_feature_cache(
+            cache_root=args.cache_root,
+            sample_rate=args.feature_sr,
+            max_seconds=args.max_seconds,
+            dataset_id=args.dataset_id,
+        )
+
+    results: dict[str, dict[str, dict[str, float]]] = {}
+    for enc in args.encoders:
+        cache = load_cache(enc, root=args.cache_root)
+        ids_in_split: list[str] = []
+        for split in args.splits:
+            ids_in_split.extend(cache["split_index"][split])
+        embeddings = {sid: np.asarray(cache["embeddings"][sid]) for sid in ids_in_split}
+        probe_results = probe_encoder(
+            encoder_embeddings=embeddings,
+            feature_cache=feature_cache,
+            item_ids=ids_in_split,
+            alpha=args.alpha,
+            n_splits=args.n_splits,
+        )
+        results[enc] = probe_results
+
+    summary = {
+        "kind": "psychoacoustic_probe",
+        "encoders": args.encoders,
+        "feature_names": list(FEATURE_NAMES),
+        "splits": args.splits,
+        "alpha": args.alpha,
+        "n_splits": args.n_splits,
+        "results": results,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+    lines = ["# Psychoacoustic Probe", "",
+             "Per-encoder Ridge probe R² (5-fold CV) from frozen embeddings to psychoacoustic features.",
+             "Higher R² = the encoder embedding linearly preserves more of the feature axis.", "",
+             "| encoder | " + " | ".join(FEATURE_NAMES) + " |",
+             "|---|" + "---:|" * len(FEATURE_NAMES)]
+    for enc, per_feat in results.items():
+        cells = []
+        for fname in FEATURE_NAMES:
+            r2 = per_feat[fname]["r2_mean"]
+            cells.append(_metric_fmt("mae", r2))  # signed-style not needed for R²
+        lines.append(f"| {enc} | " + " | ".join(cells) + " |")
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_kfold(args: argparse.Namespace) -> None:
+    """K-fold CV over train+val with the test split held out unchanged."""
+    from sklearn.model_selection import KFold
+
+    out = args.output_dir or Path("runs") / f"{args.encoder}_kfold"
+    out.mkdir(parents=True, exist_ok=True)
+
+    cache = load_cache(args.encoder, root=args.cache_root)
+    trainval_ids = list(cache["split_index"]["train"]) + list(cache["split_index"]["val"])
+    test_ids = list(cache["split_index"]["test"])
+
+    if args.tune_mode and args.tune_mode != "frozen":
+        log.warning("k-fold with tune_mode=%s will retrain the encoder per fold; this is "
+                    "expected to be expensive. Defaults to frozen for a reason.", args.tune_mode)
+
+    kf = KFold(n_splits=args.folds, shuffle=True, random_state=args.kfold_seed)
+
+    fold_summaries: list[dict[str, Any]] = []
+    for fold_idx, (tr_idx, va_idx) in enumerate(kf.split(trainval_ids)):
+        tr = [trainval_ids[i] for i in tr_idx]
+        va = [trainval_ids[i] for i in va_idx]
+        overrides = {"train": tr, "val": va, "test": test_ids}
+        cfg = _make_train_config(
+            args, encoder=args.encoder, output_dir=out / f"fold-{fold_idx}", seed=args.seed,
+        )
+        cfg.split_overrides = overrides  # field added by Phase E1
+        summary = _run_or_load(cfg, force=args.force)
+        summary["_fold_index"] = fold_idx
+        summary["_fold_train_size"] = len(tr)
+        summary["_fold_val_size"] = len(va)
+        fold_summaries.append(summary)
+
+    target_names = tuple(args.targets)
+    aggregate: dict[str, dict[str, dict[str, float]]] = {}
+    for split_key in ("val_metrics", "test_metrics"):
+        per_target: dict[str, dict[str, float]] = {}
+        for target in target_names:
+            per_target[target] = {}
+            for metric in METRIC_KEYS:
+                values = [float(s[split_key][target][metric]) for s in fold_summaries
+                          if not math.isnan(float(s[split_key][target][metric]))]
+                if not values:
+                    per_target[target][metric] = float("nan")
+                    continue
+                per_target[target][metric + "_mean"] = float(np.mean(values))
+                per_target[target][metric + "_std"] = float(np.std(values, ddof=1) if len(values) > 1 else 0.0)
+        aggregate[split_key] = per_target
+
+    summary = {
+        "kind": "kfold",
+        "encoder": args.encoder,
+        "folds": args.folds,
+        "kfold_seed": args.kfold_seed,
+        "target_names": list(target_names),
+        "aggregate": aggregate,
+        "fold_summaries": [
+            {
+                "fold": s["_fold_index"],
+                "train_size": s["_fold_train_size"],
+                "val_size": s["_fold_val_size"],
+                "val_metrics": s["val_metrics"],
+                "test_metrics": s["test_metrics"],
+                "val_macro_metrics": s["val_macro_metrics"],
+                "test_macro_metrics": s["test_macro_metrics"],
+            }
+            for s in fold_summaries
+        ],
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+    lines = ["# K-Fold (train+val), Test Held Out", "",
+             f"Encoder: `{args.encoder}`  |  folds: {args.folds}  |  seed: {args.kfold_seed}", ""]
+    for split_key, header in (("val_metrics", "Held-out fold (val)"),
+                              ("test_metrics", "Test (untouched)")):
+        lines += [f"## {header}", "",
+                  "| target | " + " | ".join([f"{m}_mean" for m in METRIC_KEYS]) + " | "
+                  + " | ".join([f"{m}_std" for m in METRIC_KEYS]) + " |",
+                  "|---|" + "---:|" * (2 * len(METRIC_KEYS))]
+        for target in target_names:
+            row = aggregate[split_key].get(target, {})
+            mean_cells = [_metric_fmt(m, row.get(f"{m}_mean")) for m in METRIC_KEYS]
+            std_cells = [_metric_fmt(m, row.get(f"{m}_std")) for m in METRIC_KEYS]
+            lines.append(f"| {target} | " + " | ".join(mean_cells + std_cells) + " |")
+        lines.append("")
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
+def _integrated_gradients(
+    model: nn.Module,
+    input_tensor: Tensor,
+    target_idx: int,
+    *,
+    baseline: Tensor | None = None,
+    steps: int = 50,
+) -> Tensor:
+    """Simple integrated gradients, no Captum dep.
+
+    `model` must accept `input_tensor`-shaped inputs and return a (1, C) tensor.
+    Returns saliency map with the shape of `input_tensor` (no batch dim).
+    """
+    if input_tensor.ndim < 2:
+        raise ValueError("expected at least a batch dim on input_tensor")
+    if baseline is None:
+        baseline = torch.zeros_like(input_tensor)
+    alphas = torch.linspace(0, 1, steps, device=input_tensor.device).view(-1, *([1] * input_tensor.ndim))
+    interp = baseline.unsqueeze(0) + alphas * (input_tensor - baseline).unsqueeze(0)  # (steps, B, ...)
+    interp = interp.view(steps * input_tensor.shape[0], *input_tensor.shape[1:])
+    interp.requires_grad_(True)
+    out = model(interp)  # (steps*B, C)
+    score = out[:, target_idx].sum()
+    grads = torch.autograd.grad(score, interp)[0]
+    grads = grads.view(steps, *input_tensor.shape).mean(dim=0)
+    return ((input_tensor - baseline) * grads).detach()
+
+
+def run_saliency(args: argparse.Namespace) -> None:
+    """Integrated gradients on the AST mel-spectrogram input, averaged per taste."""
+    from sonic_taste_regressor.encoders.ast_encoder import ASTEncoder
+    from sonic_taste_regressor.model import TasteRegressor
+
+    out = args.output_dir or Path("runs") / "saliency"
+    out.mkdir(parents=True, exist_ok=True)
+
+    state = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    cfg = state.get("config", {})
+    encoder_name = cfg.get("encoder", "ast")
+    if encoder_name != "ast":
+        raise ValueError(f"saliency only supports ast checkpoints, got {encoder_name!r}")
+    target_names = tuple(cfg.get("target_names", TARGETS))
+    device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+
+    encoder = ASTEncoder().to(device)
+    head_dim = encoder.embedding_dim
+    model = TasteRegressor(
+        encoder=encoder,
+        embedding_dim=head_dim,
+        n_outputs=len(target_names),
+        hidden=cfg.get("hidden", 256),
+        dropout=cfg.get("dropout", 0.2),
+    ).to(device)
+    model.load_state_dict(state["state_dict"])
+    model.eval()
+
+    from sonic_taste_regressor.data import TasteDataset
+
+    ds = TasteDataset(
+        split=args.split,
+        target_sr=encoder.sample_rate,
+        max_seconds=args.max_seconds,
+        dataset_id=args.dataset_id,
+    )
+
+    target_to_idx = {t: i for i, t in enumerate(target_names)}
+    requested_targets = args.targets or list(target_names)
+
+    per_target_maps: dict[str, list[np.ndarray]] = {t: [] for t in requested_targets}
+
+    def forward_from_features(input_features: Tensor) -> Tensor:
+        emb = encoder.forward_with_input_features(input_features)
+        return model.head(emb)
+
+    n_used = 0
+    for i in range(min(len(ds), args.n_items)):
+        sample = ds[i]
+        wav = sample.audio.unsqueeze(0).to(device)
+        feats = encoder.preprocess_to_input_features(wav)  # added in Phase E3
+        for taste in requested_targets:
+            if not bool(sample.mask[TARGETS.index(taste)]):
+                continue
+            sal = _integrated_gradients(
+                forward_from_features,
+                feats,
+                target_idx=target_to_idx[taste],
+                steps=args.steps,
+            )
+            per_target_maps[taste].append(sal.cpu().numpy().squeeze(0))
+        n_used += 1
+
+    averaged = {
+        t: (np.mean(np.stack(maps), axis=0) if maps else np.zeros((1,)))
+        for t, maps in per_target_maps.items()
+    }
+    np.savez_compressed(
+        out / "saliency_maps.npz",
+        **{f"{t}": v for t, v in averaged.items()},
+    )
+
+    summary = {
+        "kind": "saliency",
+        "checkpoint": str(args.checkpoint),
+        "encoder": encoder_name,
+        "split": args.split,
+        "targets": list(requested_targets),
+        "n_items": n_used,
+        "steps": args.steps,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        n = len(requested_targets)
+        fig, axes = plt.subplots(1, n, figsize=(3.0 * n, 3.0))
+        if n == 1:
+            axes = [axes]
+        for ax, taste in zip(axes, requested_targets):
+            mp = averaged[taste]
+            mp2 = mp if mp.ndim == 2 else mp.squeeze()
+            ax.imshow(mp2, aspect="auto", origin="lower", cmap="magma")
+            ax.set_title(taste)
+            ax.set_xlabel("time")
+            ax.set_ylabel("mel bin")
+        fig.tight_layout()
+        fig.savefig(out / "saliency.png", dpi=150)
+        plt.close(fig)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("saliency figure not produced: %s", exc)
+
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_crossmodal_verify(args: argparse.Namespace) -> None:
+    """Cross-modal correspondence verification on synthetic stimuli."""
+    from sonic_taste_regressor.encoders import build_encoder
+    from sonic_taste_regressor.model import TasteRegressor
+    from sonic_taste_regressor.synthesis import (
+        all_families,
+        expected_signs,
+        numeric_param_value,
+    )
+
+    out = args.output_dir or Path("runs") / "crossmodal_verify"
+    out.mkdir(parents=True, exist_ok=True)
+
+    state = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    cfg = state.get("config", {})
+    encoder_name = cfg.get("encoder")
+    if encoder_name is None:
+        raise ValueError("checkpoint config missing 'encoder'")
+    target_names = tuple(cfg.get("target_names", TARGETS))
+    device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
+
+    encoder = build_encoder(encoder_name).to(device)
+    encoder.freeze()
+    model = TasteRegressor(
+        encoder=encoder,
+        embedding_dim=encoder.embedding_dim,
+        n_outputs=len(target_names),
+        hidden=cfg.get("hidden", 256),
+        dropout=cfg.get("dropout", 0.2),
+    ).to(device)
+    model.load_state_dict(state["state_dict"])
+    model.eval()
+
+    sr = encoder.sample_rate
+    families = all_families(sr=sr)
+
+    family_results: dict[str, Any] = {}
+    for fam_name, items in families.items():
+        # Score each stimulus.
+        wavs = torch.stack([torch.from_numpy(w).float() for w, _ in items]).to(device)
+        with torch.no_grad():
+            preds = model(wavs).cpu().numpy()  # (N, n_targets)
+
+        per_param: dict[str, Any] = {}
+        for param, signs in expected_signs(fam_name).items():
+            param_values = np.asarray([numeric_param_value(meta, param) for _, meta in items])
+            per_taste: dict[str, Any] = {}
+            agreements: list[int] = []
+            for taste, expected in signs.items():
+                if taste not in target_names:
+                    continue
+                j = target_names.index(taste)
+                ranks_p = np.argsort(np.argsort(param_values))
+                ranks_y = np.argsort(np.argsort(preds[:, j]))
+                if np.std(ranks_p) < 1e-8 or np.std(ranks_y) < 1e-8:
+                    rho = float("nan")
+                else:
+                    rho = float(np.corrcoef(ranks_p, ranks_y)[0, 1])
+                if expected == 0 or not math.isfinite(rho):
+                    matches = None
+                else:
+                    matches = bool((rho > 0 and expected > 0) or (rho < 0 and expected < 0))
+                per_taste[taste] = {"rho": rho, "expected_sign": expected,
+                                    "matches": matches}
+                if matches is True:
+                    agreements.append(1)
+                elif matches is False:
+                    agreements.append(0)
+            per_param[param] = {
+                "param_values": param_values.tolist(),
+                "predictions_by_taste": {t: preds[:, target_names.index(t)].tolist()
+                                         for t in target_names},
+                "rho": per_taste,
+                "agreement_score": float(np.mean(agreements)) if agreements else float("nan"),
+            }
+        family_results[fam_name] = per_param
+
+    summary = {
+        "kind": "crossmodal_verify",
+        "checkpoint": str(args.checkpoint),
+        "encoder": encoder_name,
+        "target_names": list(target_names),
+        "results": family_results,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+
+    lines = ["# Cross-modal correspondence verification", "",
+             f"Checkpoint: `{args.checkpoint}` | Encoder: `{encoder_name}`", ""]
+    for fam_name, per_param in family_results.items():
+        for param, payload in per_param.items():
+            lines += [f"## {fam_name} — parameter `{param}`", "",
+                      f"Agreement with literature: {payload['agreement_score']:.2f}", "",
+                      "| taste | Spearman ρ | expected | matches |",
+                      "|---|---:|---:|:---:|"]
+            for taste, row in payload["rho"].items():
+                rho = _metric_fmt("pearson_r", row["rho"])
+                exp = "+" if row["expected_sign"] > 0 else ("−" if row["expected_sign"] < 0 else "0")
+                m = "—" if row["matches"] is None else ("✓" if row["matches"] else "✗")
+                lines.append(f"| {taste} | {rho} | {exp} | {m} |")
+            lines.append("")
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
 def run_adaptation(args: argparse.Namespace) -> None:
     out = args.output_dir or Path("runs") / "adaptation_study"
     out.mkdir(parents=True, exist_ok=True)
@@ -743,6 +1482,85 @@ def build_parser() -> argparse.ArgumentParser:
     adaptation.add_argument("--output-dir", type=Path, default=None)
     adaptation.add_argument("--force", action="store_true")
     adaptation.set_defaults(func=run_adaptation)
+
+    # ---- new ICLR-readiness studies ------------------------------------------
+    hc = sub.add_parser("human-ceiling",
+                        help="compare model r vs per-source inter-rater r ceiling")
+    hc.add_argument("--predictions", nargs="+", type=Path, required=True)
+    hc.add_argument("--labels", nargs="*", default=None)
+    hc.add_argument("--output-dir", type=Path, required=True)
+    hc.set_defaults(func=run_human_ceiling)
+
+    perm = sub.add_parser("permutation-test",
+                          help="per-target label-shuffle permutation null on a prediction bundle")
+    perm.add_argument("--predictions", type=Path, required=True)
+    perm.add_argument("--n-permutations", type=int, default=1000)
+    perm.add_argument("--seed", type=int, default=42)
+    perm.add_argument("--output-dir", type=Path, required=True)
+    perm.set_defaults(func=run_permutation_test)
+
+    retr = sub.add_parser("retrieval",
+                          help="retrieve test items by predicted taste profile")
+    retr.add_argument("--predictions", type=Path, required=True)
+    retr.add_argument("--query", nargs="*", default=None,
+                      choices=list(_RETRIEVAL_QUERIES.keys()),
+                      help="named query profiles (default: all)")
+    retr.add_argument("--custom", nargs="*", default=None,
+                      help="taste=value pairs for an ad-hoc custom query")
+    retr.add_argument("--k", nargs="*", type=int, default=None,
+                      help="k values for Precision@k / NDCG@k (default: 5 10 20)")
+    retr.add_argument("--output-dir", type=Path, required=True)
+    retr.set_defaults(func=run_retrieval)
+
+    cka_p = sub.add_parser("cka",
+                           help="pairwise linear CKA between cached encoder embeddings")
+    cka_p.add_argument("--encoders", nargs="+", required=True)
+    cka_p.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)
+    cka_p.add_argument("--split", default="test", choices=("train", "val", "test"))
+    cka_p.add_argument("--output-dir", type=Path, default=None)
+    cka_p.set_defaults(func=run_cka)
+
+    probe = sub.add_parser("psychoacoustic-probe",
+                           help="Ridge probe per encoder onto psychoacoustic descriptors")
+    probe.add_argument("--encoders", nargs="+", required=True)
+    probe.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)
+    probe.add_argument("--feature-sr", type=int, default=16000)
+    probe.add_argument("--max-seconds", type=float, default=15.0)
+    probe.add_argument("--dataset-id", default=DATASET_ID)
+    probe.add_argument("--alpha", type=float, default=1.0)
+    probe.add_argument("--n-splits", type=int, default=5)
+    probe.add_argument("--splits", nargs="+", default=["train", "val", "test"])
+    probe.add_argument("--output-dir", type=Path, default=None)
+    probe.set_defaults(func=run_psychoacoustic_probe)
+
+    kfold = sub.add_parser("kfold",
+                           help="K-fold CV over train+val with the test split held out")
+    _add_train_args(kfold)
+    kfold.add_argument("--folds", type=int, default=5)
+    kfold.add_argument("--kfold-seed", type=int, default=42)
+    kfold.add_argument("--output-dir", type=Path, default=None)
+    kfold.add_argument("--force", action="store_true")
+    kfold.set_defaults(func=run_kfold)
+
+    sal = sub.add_parser("saliency",
+                         help="integrated gradients on AST mel-spec inputs (no Captum)")
+    sal.add_argument("--checkpoint", type=Path, required=True)
+    sal.add_argument("--targets", nargs="*", choices=TARGETS, default=None)
+    sal.add_argument("--split", default="test", choices=("train", "val", "test"))
+    sal.add_argument("--max-seconds", type=float, default=10.24)
+    sal.add_argument("--n-items", type=int, default=40)
+    sal.add_argument("--steps", type=int, default=50)
+    sal.add_argument("--device", default=None)
+    sal.add_argument("--dataset-id", default=DATASET_ID)
+    sal.add_argument("--output-dir", type=Path, default=None)
+    sal.set_defaults(func=run_saliency)
+
+    xmod = sub.add_parser("crossmodal-verify",
+                          help="evaluate a checkpoint on synthetic literature-grounded stimuli")
+    xmod.add_argument("--checkpoint", type=Path, required=True)
+    xmod.add_argument("--device", default=None)
+    xmod.add_argument("--output-dir", type=Path, default=None)
+    xmod.set_defaults(func=run_crossmodal_verify)
 
     return parser
 

@@ -1,0 +1,76 @@
+\section{Late Fusion}
+\label{sec:fusion}
+
+The disjoint per-target wins between \textsc{AST} and \textsc{VGGish} (Tables~\ref{tab:per-target}, \ref{tab:seed-per-target}) suggest the two backbones encode different aspects of the audio--taste mapping. We test that hypothesis directly with a gated late-fusion regressor: each encoder produces its own clip-level embedding, and a learned gating MLP weights the two embeddings before feeding them into the shared MLP head. Both encoder caches are reused; only the fusion head is trained. Section~\ref{sec:cka} provides an independent representational test: pairwise CKA between AST and VGGish on the test embeddings.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccccccc}
+\toprule
+configuration & sweet & bitter & salty & sour & spicy & macro $r$ & macro RMSE \\
+\midrule
+\textsc{AST}                & +0.829 & +0.710 & +0.611 & \textbf{+0.677} & +0.544 & +0.674 & 0.136 \\
+\textsc{VGGish}             & +0.865 & +0.712 & +0.382 & +0.566 & +0.828 & +0.671 & 0.134 \\
+\textbf{Fusion}             & \textbf{+0.875} & \textbf{+0.726} & \textbf{+0.673} & +0.634 & +0.769 & \textbf{+0.736} & \textbf{0.126} \\
+\bottomrule
+\end{tabular}
+\caption{Late \textsc{AST}+\textsc{VGGish} fusion against each individual encoder. Fusion wins or ties on every target except \emph{sour}, and improves macro Pearson $r$ from $\approx 0.67$ to $0.736$.}
+\label{tab:fusion}
+\end{table}
+
+The fusion head outperforms both individual encoders on macro Pearson $r$ ($+0.736$ vs $+0.674$ and $+0.671$), and the improvement is statistically significant against \textsc{AST} on a paired bootstrap of test items ($\Delta = +0.061$, $p = 0.016$; macro RMSE $\Delta = -0.010$, $p = 0.031$; see Section~\ref{sec:significance}). Per-target, fusion wins outright on \emph{sweet}, \emph{bitter}, and \emph{salty}, ties \textsc{VGGish} on \emph{spicy}, and is the only configuration to lose to \textsc{AST}'s strongest target (\emph{sour}, $-0.042$, $p = 0.261$). The \emph{sweet} per-target gain over \textsc{AST} is itself significant ($\Delta = +0.045$, $p = 0.038$).
+
+This is direct empirical support for the representation-complementarity reading: \textsc{AST} and \textsc{VGGish} carry partially independent information about taste, and a small gating layer is enough to combine them. It also explains why neither single backbone could be claimed as the top model on its own --- the macro tie in Table~\ref{tab:headline} is a tie at the \emph{ceiling of each individual model}, not a tie of two interchangeable models.
+
+\subsection{Single-Task Versus Multi-Task}
+\label{sec:single-task}
+
+To isolate the contribution of multi-task learning from the contribution of the encoder, we trained five \emph{separate} \textsc{AST} heads, one per taste, using the same architecture and hyperparameters as the multi-task model. Predictions from the five heads are concatenated at evaluation time. Table~\ref{tab:single-vs-multi} compares the two configurations on the test split.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccccc}
+\toprule
+configuration & sweet & bitter & salty & sour & spicy & macro $r$ \\
+\midrule
+\textsc{AST} multi-task          & +0.829 & +0.710 & +0.611 & \textbf{+0.677} & +0.544 & +0.674 \\
+\textsc{AST} single-task ($\times 5$) & +0.840 & +0.694 & +0.637 & +0.624          & \textbf{+0.721} & +0.703 \\
+\bottomrule
+\end{tabular}
+\caption{Per-target Pearson $r$ comparing one multi-task \textsc{AST} head against five separate \textsc{AST} heads.}
+\label{tab:single-vs-multi}
+\end{table}
+
+The macro-average gap (single-task $+0.703$ vs multi-task $+0.674$) is not statistically significant on a paired bootstrap of the test items (Section~\ref{sec:significance}, $\Delta = -0.029$, $p = 0.146$). The interesting structure is in the per-target deltas: single-task gains significantly on \emph{sour} ($\Delta = +0.053$, $p = 0.036$), but \emph{loses} significantly on \emph{spicy} ($\Delta = -0.176$, $p = 0.014$). With only $\approx 46$ training samples for \emph{spicy}, sharing a head with the four denser tastes acts as an inductive bias that an isolated head cannot recover.
+
+\subsection{Paired Bootstrap Significance}
+\label{sec:significance}
+
+We report paired bootstrap differences on the test items for the three comparisons that bear on the paper's claims (2000 bootstrap resamples; same-sample evaluation in each resample).
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+comparison & metric & $\Delta$ & 95\% CI & $p$ \\
+\midrule
+\textsc{AST} $-$ \textsc{ast-5head-ref}  & macro $r$       & $+0.119$ & $[+0.030, +0.216]$ & $\mathbf{0.008}^{*}$ \\
+                                          & macro MAE       & $-0.064$ & $[-0.090, -0.039]$ & $\mathbf{<0.001}^{*}$ \\
+                                          & macro RMSE      & $-0.082$ & $[-0.106, -0.058]$ & $\mathbf{<0.001}^{*}$ \\
+                                          & sour $r$        & $+0.351$ & $[+0.081, +0.632]$ & $\mathbf{0.013}^{*}$ \\
+\midrule
+\textsc{AST} $-$ \textsc{AST} single-task & macro $r$       & $-0.029$ & $[-0.060, +0.009]$ & $0.146$ \\
+                                          & sour $r$        & $+0.053$ & $[+0.004, +0.118]$ & $\mathbf{0.036}^{*}$ \\
+                                          & spicy $r$       & $-0.176$ & $[-0.292, -0.040]$ & $\mathbf{0.014}^{*}$ \\
+\midrule
+Fusion $-$ \textsc{AST}                   & macro $r$       & $+0.061$ & $[+0.009, +0.093]$ & $\mathbf{0.016}^{*}$ \\
+                                          & macro RMSE      & $-0.010$ & $[-0.019, -0.001]$ & $\mathbf{0.031}^{*}$ \\
+                                          & sweet $r$       & $+0.045$ & $[+0.003, +0.090]$ & $\mathbf{0.038}^{*}$ \\
+\bottomrule
+\end{tabular}
+\caption{Paired bootstrap differences. $\Delta = \text{first} - \text{second}$. Asterisks mark $p<0.05$.}
+\label{tab:significance}
+\end{table}

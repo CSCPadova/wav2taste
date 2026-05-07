@@ -1,0 +1,60 @@
+\section{Dataset and Human Ceiling}
+\label{sec:dataset}
+
+\subsection{Dataset}
+
+Experiments use the \texttt{csc-unipd/norm-sonic-seasoning} dataset, a normalized aggregation of three sources of audio--taste annotations: a real-music collection annotated by an expert listener (\emph{valentina}), a generated-music collection produced with MusicGen and labeled per prompt (\emph{tasty-musicgen}), and an external taste-affect collection following Guedes et~al.\ (2023) (\emph{brayan}). Each sample provides up to five real-valued taste ratings on $[0, 1]$, plus the metadata column \texttt{audio\_path} pointing to a 15-second mono WAV.
+
+\paragraph{Splits.} The dataset ships a deliberate \texttt{split} column with three roles. The training split (269 clips) supports head fitting; the validation split is used for early stopping and hyperparameter selection; the test split (40 clips) holds out the entire \emph{valentina} real-music subset together with five examples per prompt of \emph{tasty-musicgen}. This construction makes the test set both a generalization probe (the real-music portion is unseen at training time) and a structured fairness check (every generation prompt is represented in both train and test). Splits are not re-shuffled in any experiment.
+
+\paragraph{Per-target imbalance.} Coverage is uneven across tastes. \emph{Sweet} has $\approx 204$ training samples, while \emph{spicy} has only $\approx 46$. This imbalance is intentional and reflects the source data; it is not a sampling artifact, and it is the central reason the imbalance and significance studies report per-target metrics rather than only macro averages. On the test split, the four common tastes appear in $n=40$ samples each, while \emph{spicy} appears in only $n=20$, narrowing the precision of the corresponding correlation estimates.
+
+\paragraph{Sample preparation.} Each clip is loaded via \texttt{soundfile}, downmixed to mono if needed, resampled to the encoder's expected sampling rate, and truncated to the first 15~seconds. No data augmentation, normalization, or balancing is applied at this stage; per-encoder embeddings are precomputed once and cached on disk so that all ablations train on identical inputs.
+
+\subsection{Human Inter-Annotator Ceiling}
+\label{sec:ceiling}
+
+A test correlation of $r=0.74$ is uninterpretable in isolation: it is bounded by how reproducibly humans agree on the labels themselves. Two of the three sources have published inter-annotator measurements; we use them as the explicit ceiling for any model we report.
+
+\paragraph{Valentina (real music).} 49 raters scored 20 dishes on a 1--7 Likert scale across all five tastes, with each rater scoring 10 of the 20 dishes (17--32 raters per dish). After Fisher z-transform aggregation, leave-one-out Pearson $r$ (each rater vs.\ the mean of the remaining raters) is shown in Table~\ref{tab:ceiling-valentina}. Pairwise (rater-pair) $r$ is uniformly lower and serves as the conservative bound; both estimators give the same ranking: \emph{sour} and \emph{sweet} are the most reliably rated, \emph{salty} the least.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+Taste & leave-one-out $r$ & pairwise $r$ \\
+\midrule
+sour   & 0.708 & 0.596 \\
+sweet  & 0.653 & 0.574 \\
+spicy  & 0.611 & 0.508 \\
+bitter & 0.556 & 0.435 \\
+salty  & 0.487 & 0.308 \\
+\bottomrule
+\end{tabular}
+\caption{Inter-annotator Pearson $r$ on the \emph{valentina} real-music portion of the test split (49 raters $\times$ 20 dishes, Likert 1--7 rescaled to $[0,1]$; values invariant under linear rescaling). Source: \texttt{pearson/valentina.md}.}
+\label{tab:ceiling-valentina}
+\end{table}
+
+\paragraph{Tasty-musicgen (generated music).} 436 raters across four country groups (JP, ES, IT, Other) rated 100 MusicGen-generated songs on 1--5 Likert across four tastes (no \emph{spicy} prompt was generated for this source). After country-z scale-usage correction, leave-one-out Pearson $r$ between each rater and the rest is in Table~\ref{tab:ceiling-musicgen}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lc}
+\toprule
+Taste & pooled $r$ (country-z) \\
+\midrule
+sweet  & 0.391 \\
+sour   & 0.309 \\
+bitter & 0.188 \\
+salty  & 0.118 \\
+\bottomrule
+\end{tabular}
+\caption{Inter-annotator Pearson $r$ on the \emph{tasty-musicgen} generated-music portion of the test split (436 raters $\times$ 100 songs). \emph{Spicy} was not measured for this source. Source: \texttt{pearson/tasty-musicgen.md}.}
+\label{tab:ceiling-musicgen}
+\end{table}
+
+\paragraph{Brayan.} The brayan collection is used only for training and has no inter-annotator measurement. We do not compute a model-vs-ceiling ratio for brayan-only items; this is documented explicitly in the human-ceiling study output (\texttt{unavailable\_cells}).
+
+\paragraph{The 2--3$\times$ noise differential.} Two patterns matter for the rest of the paper. (a) Across every taste measured on both sources, valentina inter-rater $r$ is roughly twice tasty-musicgen's, and on \emph{bitter} and \emph{salty} it is over $3\times$. The labels for the generated-music portion are demonstrably noisier than for the real-music portion. (b) Model performance must be read against this differential: a model with $r=0.5$ on valentina--sour (ceiling $0.71$) recovers about $70\%$ of the consensus signal, while a model with $r=0.5$ on musicgen--bitter (ceiling $0.19$) is exceeding individual-rater reliability and is bounded only by consensus stability. Section~\ref{sec:source} returns to this when reading the source-specialized prior baseline.

@@ -1,0 +1,53 @@
+\section{Reproducibility Checklist}
+\label{app:repro}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Code and data}: source code lives at the repository root; the dataset is hosted on Hugging Face at \texttt{csc-unipd/norm-sonic-seasoning} (see Section~\ref{sec:dataset} for the public-release status).
+    \item \textbf{Splits}: predefined train/val/test in the dataset's \texttt{split} column. Never reshuffled in any experiment.
+    \item \textbf{Random seeds}: default 42 for headline runs; \{11, 22, 33, 44, 55\} for the seed-sweep; \texttt{kfold-seed=42} for the K-fold study.
+    \item \textbf{Hyperparameters}: epochs 50, batch size 32, AdamW lr $10^{-3}$, weight decay $10^{-4}$, hidden 256, dropout 0.2, early-stop patience 10.
+    \item \textbf{Hardware}: training of frozen-encoder heads runs on CPU in seconds; encoder caches are built on GPU (\texttt{rtx}/\texttt{a40}/\texttt{l40s}) and reused. Saliency requires GPU for AST gradient computation. See \texttt{slurm/} for exact partition / time / memory choices.
+    \item \textbf{Compute}: rough per-job cost is documented in each \texttt{slurm/study\_*.sh} header.
+    \item \textbf{Statistics}: per-target Pearson $r$ and Spearman $\rho$, MAE, RMSE, with 2000-sample paired bootstrap CIs and 1000-sample permutation $p$-values.
+    \item \textbf{Inter-rater data}: hardcoded in \texttt{src/sonic\_taste\_regressor/inter\_rater.py} from \texttt{pearson/valentina.md} and \texttt{pearson/tasty-musicgen.md}.
+\end{itemize}
+
+\section{Command-Line Reference}
+\label{app:cli}
+
+The repository exposes the following entry points (all via \texttt{uv run}):
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \texttt{sonic-taste-cache --encoder <name>}
+    \item \texttt{sonic-taste-train --encoder <name>}
+    \item \texttt{sonic-taste-eval --checkpoint <path>}
+    \item \texttt{sonic-taste-sota}
+    \item \texttt{sonic-taste-compare}
+    \item \texttt{sonic-taste-study seed-sweep --encoder <name> --output-dir runs/<name>\_seed\_sweep}
+    \item \texttt{sonic-taste-study single-task --encoder ast --output-dir runs/ast\_single\_task}
+    \item \texttt{sonic-taste-study source-eval --predictions ... --output-dir runs/source\_eval}
+    \item \texttt{sonic-taste-study adaptation --encoders ast --output-dir runs/adaptation\_study}
+    \item \texttt{sonic-taste-study fusion --encoders ast vggish --output-dir runs/fusion\_ast\_vggish}
+    \item \texttt{sonic-taste-study imbalance --encoders clap omar-rq --output-dir runs/imbalance\_study}
+    \item \texttt{sonic-taste-study significance --first <bundle.npz> --second <bundle.npz> --output-dir runs/significance}
+    \item \texttt{sonic-taste-study human-ceiling --predictions <bundle.npz> ... --output-dir runs/human\_ceiling}
+    \item \texttt{sonic-taste-study permutation-test --predictions <bundle.npz> --output-dir runs/permutation\_<label>}
+    \item \texttt{sonic-taste-study retrieval --predictions <bundle.npz> --output-dir runs/retrieval}
+    \item \texttt{sonic-taste-study cka --encoders ast vggish ...}
+    \item \texttt{sonic-taste-study psychoacoustic-probe --encoders ast vggish ...}
+    \item \texttt{sonic-taste-study kfold --encoder ast --folds 5}
+    \item \texttt{sonic-taste-study saliency --checkpoint <ast/best.pt>}
+    \item \texttt{sonic-taste-study crossmodal-verify --checkpoint <best.pt>}
+\end{itemize}
+
+A single \texttt{slurm/submit\_paper\_jobs.sh} script chains all jobs with \texttt{--dependency=afterok} so the entire paper pipeline can be re-run end-to-end from a clean state.
+
+\section{Full Per-Target Tables}
+\label{app:full-tables}
+
+Detailed per-target tables for every study --- including the Pearson / Spearman / MAE / RMSE breakdown and the per-encoder, per-source human-ceiling ratios --- are produced as Markdown and LaTeX by \texttt{sonic-taste-compare} and live alongside each study's \texttt{summary.json} under \texttt{runs/}.
+
+\section{Dataset License and Ethical Use}
+\label{app:license}
+
+The aggregated dataset \texttt{csc-unipd/norm-sonic-seasoning} is released under the terms documented in its sibling preparation project (\texttt{../flavor\_dataset/}). Component sources retain their original licenses (real-music collection: as documented by source labels; MusicGen-generated audio: as licensed by Meta's MusicGen release; brayan: per Guedes et~al.\ 2023). Human ratings are aggregated and de-identified.

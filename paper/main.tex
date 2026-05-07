@@ -1,6 +1,8 @@
 \documentclass[11pt]{article}
 
-% Replace `article` with the NeurIPS template when that style file is added.
+% TODO: vendor iclr2026_conference.sty when ICLR releases the template, then
+%       swap the line below for `\usepackage{iclr2026_conference}` and remove
+%       the geometry override.
 \usepackage[margin=1in]{geometry}
 \usepackage{booktabs}
 \usepackage{graphicx}
@@ -8,8 +10,16 @@
 \usepackage{amssymb}
 \usepackage{hyperref}
 \usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
 
-\title{Learning Taste from Audio: Transfer, Robustness, and Domain Shift in Sonic Taste Regression}
+% Distinct visual marker for sections whose results are not yet computed.
+\newtcolorbox{placeholder}[1]{
+    colback=yellow!10, colframe=orange!60!black,
+    title={Placeholder: #1}, fonttitle=\bfseries,
+}
+
+\title{Learning Taste from Audio: Transfer, Robustness, Mechanism, and Domain Shift in Sonic Taste Regression}
 \author{Matteo Spanio}
 \date{}
 
@@ -18,14 +28,23 @@
 \maketitle
 
 \begin{abstract}
-Humans reliably associate sound with chemical-sense concepts such as sweetness, bitterness, sourness, saltiness, and spiciness, yet contemporary multimodal learning pipelines rarely model these dimensions explicitly. We introduce a frozen-encoder benchmark for sonic taste regression and use it to compare nine pretrained audio backbones --- spanning DSP features, small CNNs, large transformers, audio-text models, music self-supervision, speech self-supervision, audio-event tagging, and neural codecs --- under a single multi-task MLP head that predicts five taste intensities (\emph{sweet}, \emph{bitter}, \emph{salty}, \emph{sour}, \emph{spicy}). On a held-out test set composed of real and generated music, this simple architecture beats a prior five-head AST baseline on every aggregate metric. The smallest pretrained backbone in the suite (\textsc{VGGish}, 72M parameters) ties the largest (\textsc{AST}, 86M) on macro-average correlation while winning on different taste dimensions, suggesting representation complementarity rather than scale dominance. We extend the benchmark with six analyses --- seed stability, single-task versus multi-task learning, source-aware generalization, adaptation regimes, late encoder fusion, and sparse-target failure analysis --- to characterize \emph{why} the gain appears, \emph{where} it is stable, and \emph{which} encoder families fail. The full benchmark and study suite is released as a reproducible repository.
+Humans reliably associate sound with chemical-sense concepts such as sweetness, bitterness, sourness, saltiness, and spiciness, yet contemporary multimodal learning pipelines rarely model these dimensions explicitly. We introduce a frozen-encoder benchmark for sonic taste regression and use it to compare nine pretrained audio backbones --- spanning DSP features, small CNNs, large transformers, audio-text models, music self-supervision, speech self-supervision, audio-event tagging, and neural codecs --- under a single multi-task MLP head that predicts five taste intensities (\emph{sweet}, \emph{bitter}, \emph{salty}, \emph{sour}, \emph{spicy}). On a held-out test set composed of real and generated music, this simple architecture beats a prior five-head AST baseline on every aggregate metric. The smallest pretrained backbone in the suite (\textsc{VGGish}, 72M parameters) ties the largest (\textsc{AST}, 86M) on macro-average correlation while winning on different taste dimensions, suggesting representation complementarity rather than scale dominance. We extend the benchmark with eleven analyses --- seed stability, k-fold cross-validation, label-shuffle permutation tests, single-task versus multi-task learning, source-aware generalization, adaptation regimes, late encoder fusion, sparse-target failure analysis, comparison to inter-rater human ceilings, mechanistic probing (psychoacoustic features, CKA, integrated gradients, cross-modal correspondence on synthetic stimuli), and a downstream retrieval-by-taste-profile demonstration --- to characterize \emph{why} the gain appears, \emph{where} it is stable, \emph{how} it relates to human label noise, and \emph{which} encoder families fail. The full benchmark and study suite is released as a reproducible repository.
 \end{abstract}
 
 \input{sections/introduction}
 \input{sections/related_work}
+\input{sections/dataset}
 \input{sections/methodology}
-\input{sections/experiments}
-\input{sections/results}
+\input{sections/benchmark}
+\input{sections/robustness}
+\input{sections/source_eval}
+\input{sections/adaptation}
+\input{sections/fusion}
+\input{sections/imbalance}
+\input{sections/mechanistic}
+\input{sections/retrieval}
 \input{sections/conclusion}
+\appendix
+\input{sections/appendix}
 
 \end{document}

@@ -8,17 +8,6 @@ Given an audio clip $x$, the goal is to predict a five-dimensional taste vector
 \]
 Targets are partially observed. Let $m \in \{0,1\}^5$ denote the observation mask for a sample. Training minimizes masked regression loss only over observed cells.
 
-\subsection{Dataset}
-\label{sec:dataset}
-
-Experiments use the \texttt{csc-unipd/norm-sonic-seasoning} dataset, a normalized aggregation of three sources of audio--taste annotations: a real-music collection annotated by an expert listener (\emph{valentina}), a generated-music collection produced with MusicGen and labeled per prompt (\emph{tasty-musicgen}), and an external taste-affect collection following Guedes et~al.\ (2023)\footnote{Full citations are deferred to the related-work section, which currently contains \texttt{TODO} markers.} (\emph{brayan}). Each sample provides up to five real-valued taste ratings on $[0, 1]$, plus the metadata column \texttt{audio\_path} pointing to a 15-second mono WAV.
-
-\paragraph{Splits.} The dataset ships a deliberate \texttt{split} column with three roles. The training split (269 clips) supports head fitting; the validation split is used for early stopping and hyperparameter selection; the test split (40 clips) holds out the entire \emph{valentina} real-music subset together with five examples per prompt of \emph{tasty-musicgen}. This construction makes the test set both a generalization probe (the real-music portion is unseen at training time) and a structured fairness check (every generation prompt is represented in both train and test). Splits are not re-shuffled in any experiment.
-
-\paragraph{Per-target imbalance.} Coverage is uneven across tastes. \emph{Sweet} has $\approx 204$ training samples, while \emph{spicy} has only $\approx 46$. This imbalance is intentional and reflects the source data; it is not a sampling artifact, and it is the central reason the imbalance and significance studies report per-target metrics rather than only macro averages. On the test split, the four common tastes appear in $n=40$ samples each, while \emph{spicy} appears in only $n=20$, narrowing the precision of the corresponding correlation estimates.
-
-\paragraph{Sample preparation.} Each clip is loaded via \texttt{soundfile}, downmixed to mono if needed, resampled to the encoder's expected sampling rate, and truncated to the first 15~seconds. No data augmentation, normalization, or balancing is applied at this stage; per-encoder embeddings are precomputed once and cached on disk so that all ablations train on identical inputs.
-
 \subsection{Base Model}
 
 The base model follows a simple transfer-learning structure:
@@ -32,7 +21,7 @@ The default benchmark uses frozen encoders plus cached clip embeddings. This mak
 \subsection{Encoder Suite}
 \label{sec:encoders}
 
-We compare nine encoders chosen to span the major families of pretrained audio representations rather than to maximize parameter count. The intent is to test which inductive biases transfer to taste prediction, not to leaderboard-fit. Table~\ref{tab:encoders} summarizes the suite; each column is included precisely because it differs from the others on at least one of pretraining domain, supervision style, or model class.
+We compare nine encoders chosen to span the major families of pretrained audio representations rather than to maximize parameter count. The intent is to test which inductive biases transfer to taste prediction, not to leaderboard-fit. Table~\ref{tab:encoders} summarizes the suite; each row is included precisely because it differs from the others on at least one of pretraining domain, supervision style, or model class.
 
 \begin{table}[h]
 \centering
@@ -66,17 +55,26 @@ The primary objective is masked mean squared error:
 \]
 For sparse-target analysis, we also evaluate inverse-frequency target weighting so that rare dimensions such as \emph{spicy} do not get dominated by dense dimensions such as \emph{sweet}.
 
+\subsection{Reporting Convention}
+
+Every per-target metric in this paper is reported with both Pearson $r$ and Spearman $\rho$. Pearson is the natural fit for continuous taste regression, but small per-target $n$ (especially $n=20$ for \emph{spicy}) makes rank-based statistics a useful robustness check. Macro averages are computed across observed targets only. Where applicable, a per-target inter-rater ceiling from Section~\ref{sec:ceiling} is reported alongside the model number.
+
 \subsection{Study Extensions}
 
-The paper extends the frozen multi-task benchmark with six additional experiments that each answer a different scientific question.
+The paper extends the frozen multi-task benchmark with the following studies, each implemented as a \texttt{sonic-taste-study} subcommand. The first six (\textsc{seed-sweep}, \textsc{single-task}, \textsc{source-eval}, \textsc{adaptation}, \textsc{fusion}, \textsc{imbalance}) appear in the main results; the remaining six (\textsc{kfold}, \textsc{permutation-test}, \textsc{human-ceiling}, \textsc{cka}, \textsc{psychoacoustic-probe}, \textsc{saliency}, \textsc{crossmodal-verify}, \textsc{retrieval}) are introduced in the robustness, mechanistic, and downstream sections.
 
 \begin{enumerate}[leftmargin=1.5em]
-    \item \textbf{Seed sweeps:} are the apparent model rankings stable, or are they artifacts of small-data variance?
-    \item \textbf{Single-task versus multi-task:} is the gain due to better representations or to shared supervision across taste dimensions?
-    \item \textbf{Source-aware evaluation:} do models generalize similarly to real music and generated music, or is performance source-specific?
-    \item \textbf{Adaptation regimes:} when should the encoder stay frozen, when should it be adapted with LoRA, and when does full fine-tuning help?
-    \item \textbf{Late fusion:} can complementary encoders recover different taste dimensions better than any individual backbone?
-    \item \textbf{Imbalance analysis:} are failures on \emph{spicy} caused by sparse supervision or by encoder mismatch?
+    \item \textbf{Seed sweeps}, k-fold cross-validation, and label-shuffle permutation tests: are the apparent rankings stable, and are observed correlations distinguishable from chance?
+    \item \textbf{Single-task versus multi-task}: is the gain due to better representations or to shared supervision across taste dimensions?
+    \item \textbf{Source-aware evaluation}: do models generalize similarly to real music and generated music, controlling for the label-noise differential?
+    \item \textbf{Adaptation regimes}: when should the encoder stay frozen, when should it be adapted with LoRA, and when does full fine-tuning help?
+    \item \textbf{Late fusion}: can complementary encoders recover different taste dimensions better than any individual backbone?
+    \item \textbf{Imbalance analysis}: are failures on \emph{spicy} caused by sparse supervision or by encoder mismatch?
+    \item \textbf{Human ceiling}: how does each model number compare to inter-rater Pearson $r$ on the same source?
+    \item \textbf{Mechanistic probing}: do encoder embeddings linearly preserve known psychoacoustic axes (centroid, dissonance, tempo, harmonicity, ...), and do AST and VGGish encode complementary features (CKA)?
+    \item \textbf{Saliency}: which time--frequency regions drive each taste prediction?
+    \item \textbf{Cross-modal verification}: do the model's predictions on synthetic stimuli reproduce documented psychophysical correspondences?
+    \item \textbf{Retrieval by taste profile}: can predicted taste vectors retrieve audio matching a target food-affective profile?
 \end{enumerate}
 
-These extensions are implemented as explicit repository commands rather than one-off scripts, so the study can be re-run and extended as the paper evolves.
+These extensions are implemented as explicit repository commands rather than one-off scripts, so the study can be re-run and extended as the paper evolves. Command listings are deferred to Appendix~\ref{app:cli}.

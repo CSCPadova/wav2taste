@@ -1,0 +1,109 @@
+\section{Mechanistic Analysis}
+\label{sec:mechanistic}
+
+A benchmark table tells you which encoder wins. It does not tell you why. This section opens the model up with four mechanistic probes:
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item Linear regressions from each encoder's embedding to a panel of psychoacoustic descriptors, asking which acoustic axes survive in each representation.
+    \item Centered Kernel Alignment (CKA) between encoder embeddings, asking how representationally distinct the top encoders actually are.
+    \item Integrated-gradients saliency on the AST mel-spectrogram input, asking which time--frequency regions drive each taste prediction.
+    \item Cross-modal correspondence verification on synthetic stimuli grounded in psychophysical literature.
+\end{enumerate}
+
+\subsection{Psychoacoustic Linear Probes}
+\label{sec:probes}
+
+\begin{placeholder}{Per-encoder Ridge probes onto psychoacoustic descriptors}
+For each encoder, we train a Ridge regression (5-fold CV, $\alpha=1.0$) from the cached clip embedding to each of nine psychoacoustic descriptors computed via librosa: spectral centroid, spectral rolloff, spectral bandwidth, spectral flatness, zero-crossing rate, RMS energy, tempo, harmonic-to-noise ratio, and a dissonance proxy via spectral contrast. Higher held-out $R^2$ means the embedding linearly preserves more of that acoustic axis. Table~\ref{tab:probes} populates from \texttt{slurm/study\_psychoacoustic\_probe.sh}.
+
+The compelling story we expect: \textsc{VGGish} should win on brightness and harmonicity (the AudioSet pretraining emphasizes salient spectral content); \textsc{AST} should win on temporal structure (transformer attention over mel-time tokens). If those splits land on the same axes that drive AST/VGGish per-target wins from Table~\ref{tab:per-target}, the complementarity claim becomes mechanistic, not just empirical.
+\end{placeholder}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccccccccc}
+\toprule
+encoder & centroid & rolloff & bandwidth & flatness & ZCR & RMS & tempo & HNR & contrast \\
+\midrule
+\textsc{AST}     & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+\textsc{VGGish}  & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+\textsc{PANNs}   & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+\textsc{HuBERT}  & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+\textsc{EnCodec} & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+\textsc{MERT}    & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+\textsc{CLAP}    & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+\textsc{Omar-RQ} & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+\textsc{MFCC}    & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\caption{[Pending] Held-out $R^2$ of Ridge probes from each encoder's embedding to each psychoacoustic descriptor.}
+\label{tab:probes}
+\end{table}
+
+\subsection{Representational Similarity (CKA)}
+\label{sec:cka}
+
+\begin{placeholder}{Linear CKA between encoder pairs on the test embeddings}
+We compute pairwise linear Centered Kernel Alignment (Kornblith et~al.\ 2019) between every pair of encoders on the test split. The diagonal is exactly $1.0$ by construction. The fusion claim from Section~\ref{sec:fusion} predicts that \textsc{AST} and \textsc{VGGish} are not interchangeable: their CKA should be substantially below $1$, especially compared to within-family pairs (e.g., AST vs.\ AST trained on different data). The heatmap is produced by \texttt{slurm/study\_cka.sh} as \texttt{runs/cka\_all\_encoders/heatmap.png}.
+\end{placeholder}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox{0.6\linewidth}{\centering [Pending] CKA heatmap (9$\times$9) at \texttt{runs/cka\_all\_encoders/heatmap.png}.}}
+\caption{[Pending] Pairwise linear CKA on the test split, all nine encoders.}
+\label{fig:cka}
+\end{figure}
+
+\subsection{Integrated-Gradients Saliency on AST}
+\label{sec:saliency}
+
+\begin{placeholder}{IG attribution on the AST mel-spec input}
+For correctly-predicted test items, we compute integrated gradients (50 steps, zero baseline; hand-rolled, no Captum dependency) on the post-feature-extractor mel-spec tensor that AST consumes, separately per taste target. Per-taste mean saliency maps localize which time--frequency regions drive each prediction. Outputs land at \texttt{runs/saliency\_ast/saliency.png} and \texttt{saliency\_maps.npz}.
+
+The expected qualitative finding: \emph{spicy} attends to onsets and transients, \emph{sweet} attends to harmonic regions, \emph{sour} to high-frequency content. If these patterns line up with the psychoacoustic probe results from Section~\ref{sec:probes}, the mechanistic picture becomes coherent: the encoder preserves an acoustic axis, the head linearly reads from it, and the saliency map shows where that axis lives in the input.
+\end{placeholder}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox{0.6\linewidth}{\centering [Pending] Per-taste mean saliency maps at \texttt{runs/saliency\_ast/saliency.png}.}}
+\caption{[Pending] Integrated-gradients saliency on AST mel-spec inputs, averaged over correctly-predicted test items per taste.}
+\label{fig:saliency}
+\end{figure}
+
+\subsection{Cross-Modal Correspondence Verification}
+\label{sec:crossmodal}
+
+\begin{placeholder}{Synthetic-stimulus probes of literature-grounded predictions}
+We run a trained checkpoint on five families of synthetic stimuli, each with explicit predictions from the cross-modal correspondence literature:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Pure-tone pitch sweep} ($f \in \{110, 220, 440, 880, 1760, 3520\}$ Hz) --- predicts sweet $\uparrow$ and bitter $\downarrow$ with $f$ (Crisinel \& Spence 2010).
+    \item \textbf{Two-tone consonance/dissonance} (intervals from unison to a 70-cent-flat dissonance) --- predicts sweet $\uparrow$ with consonance, bitter $\uparrow$ with dissonance (Spence 2011).
+    \item \textbf{Click-track tempo} (BPM $\in \{40, 60, 80, 100, 120, 160, 200, 240\}$) --- predicts spicy $\uparrow$ and sour $\uparrow$ with tempo (Knöferle \& Spence 2012).
+    \item \textbf{Inharmonicity sweep} (piano-string $\beta \in \{0, 10^{-4}, 10^{-3}, 5\cdot 10^{-3}, 2\cdot 10^{-2}\}$) --- predicts sour $\uparrow$ with $\beta$ (Spence 2019 review).
+    \item \textbf{Spectral-centroid sweep} (pink-to-white noise mixture) --- predicts salty $\uparrow$ and sour $\uparrow$ with brightness (Spence 2011).
+\end{itemize}
+
+For each (family, taste) pair, we compute Spearman $\rho$ between the stimulus parameter and the model's predicted taste, and check whether the sign matches the literature prediction. The per-family agreement score is the fraction of (taste, prediction) pairs whose sign matches. Outputs are produced by \texttt{slurm/study\_crossmodal\_verify.sh} as \texttt{runs/crossmodal\_\{ast,vggish\}/summary.json}.
+
+This is the mechanistic claim that lands hardest if it succeeds: the model is not just fitting consensus labels, it is reproducing documented psychophysical correspondences from \emph{known} acoustic axes to \emph{specific} taste dimensions, on \emph{controlled} stimuli the model never trained on.
+\end{placeholder}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llcccccc}
+\toprule
+family & parameter & sweet & bitter & salty & sour & spicy & agreement \\
+\midrule
+pitch sweep      & $f$        & ($+$) --- & ($-$) --- & 0 ---  & 0 ---  & 0 ---  & --- \\
+two-tone         & consonance & ($+$) --- & ($-$) --- & 0 ---  & ($-$) --- & 0 ---  & --- \\
+tempo            & BPM        & 0 ---     & ($-$) --- & 0 ---  & ($+$) --- & ($+$) --- & --- \\
+inharmonicity    & $\beta$    & ($-$) --- & ($+$) --- & 0 ---  & ($+$) --- & 0 ---  & --- \\
+spectral color   & $\alpha$   & 0 ---     & ($-$) --- & ($+$) --- & ($+$) --- & ($+$) --- & --- \\
+\bottomrule
+\end{tabular}
+\caption{[Pending] Cross-modal correspondence verification: sign of Spearman $\rho$ between stimulus parameter and predicted taste vs.\ literature prediction (in parentheses). Agreement = fraction of nonzero predictions whose sign matches.}
+\label{tab:crossmodal}
+\end{table}

@@ -1,0 +1,92 @@
+\section{Robustness and Statistical Validity}
+\label{sec:robustness}
+
+The benchmark's per-target $n$ is small (40 for four tastes, 20 for \emph{spicy}). Three checks bound the headline numbers: a five-seed sweep with bootstrap confidence intervals, k-fold cross-validation over the train+val portion (test held out), and per-target label-shuffle permutation tests.
+
+\subsection{Seed Stability}
+\label{sec:seed}
+
+We re-train \textsc{AST} and \textsc{VGGish} across five seeds (\{11, 22, 33, 44, 55\}) and report mean, standard deviation, and 95\% percentile bootstrap confidence intervals on macro test metrics.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+encoder & macro $r$ (mean $\pm$ std) & 95\% CI & macro RMSE (mean $\pm$ std) \\
+\midrule
+\textsc{AST}    & $+0.659 \pm 0.012$ & $[+0.648, +0.669]$ & $0.141 \pm 0.004$ \\
+\textsc{VGGish} & $+0.661 \pm 0.010$ & $[+0.652, +0.670]$ & $0.135 \pm 0.003$ \\
+\bottomrule
+\end{tabular}
+\caption{Five-seed sweep on the test split. The two encoders' confidence intervals overlap substantially; the macro tie observed in Table~\ref{tab:headline} is not a single-seed artifact.}
+\label{tab:seed-macro}
+\end{table}
+
+The two confidence intervals overlap almost completely, confirming that \textsc{AST} and \textsc{VGGish} are statistically indistinguishable on the macro average. \textsc{VGGish} is also marginally more stable across seeds (lower standard deviation on every metric), which is consistent with its smaller parameter count.
+
+The disjoint per-target dominance pattern from Table~\ref{tab:per-target} also persists across seeds (Table~\ref{tab:seed-per-target}). \textsc{VGGish} has dramatically tighter spread on \emph{sweet} and \emph{bitter} (std $\le 0.006$), while \textsc{AST} has broader spread on its strongest targets (\emph{salty}, \emph{sour}; std $\sim 0.03$). The largest variance for both encoders is on \emph{spicy}, consistent with the small test $n = 20$.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+encoder & sweet & bitter & salty & sour & spicy \\
+\midrule
+\textsc{AST}    & $+0.834 \pm 0.029$ & $+0.703 \pm 0.027$ & $+0.582 \pm 0.030$ & $+0.645 \pm 0.027$ & $+0.529 \pm 0.079$ \\
+\textsc{VGGish} & $+0.867 \pm 0.004$ & $+0.720 \pm 0.006$ & $+0.374 \pm 0.014$ & $+0.571 \pm 0.012$ & $+0.774 \pm 0.046$ \\
+\bottomrule
+\end{tabular}
+\caption{Per-target Pearson $r$ across five seeds (mean $\pm$ std).}
+\label{tab:seed-per-target}
+\end{table}
+
+\subsection{K-Fold Cross-Validation}
+\label{sec:kfold}
+
+\begin{placeholder}{K-fold over train+val (test held out unchanged)}
+We additionally evaluate \textsc{AST} and \textsc{VGGish} under 5-fold cross-validation on the union of the train and val splits, with the test split untouched (per the dataset constraints in Section~\ref{sec:dataset}). Per-fold metrics on the held-out fold-val and on the (untouched) test split, plus mean $\pm$ std across folds, will populate Table~\ref{tab:kfold} after \texttt{slurm/study\_kfold.sh} completes. The intent is to bound how much of the test-split variance reflects training-side sample variability vs.\ test-set composition.
+\end{placeholder}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccccc}
+\toprule
+encoder & sweet & bitter & salty & sour & spicy & macro $r$ \\
+\midrule
+\textsc{AST} (5-fold mean $\pm$ std)    & --- & --- & --- & --- & --- & --- \\
+\textsc{VGGish} (5-fold mean $\pm$ std) & --- & --- & --- & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\caption{[Pending] 5-fold CV on train+val with test held out.}
+\label{tab:kfold}
+\end{table}
+
+\subsection{Permutation Null}
+\label{sec:permutation}
+
+\begin{placeholder}{Per-target label-shuffle permutation tests}
+For each (model, target) pair, we shuffle the test labels $1000$ times and recompute Pearson $r$ between predictions and shuffled labels. The permutation $p$-value is the fraction of shuffles whose $|r|$ meets or exceeds the observed $|r|$. This is the right statistic for ``is the observed correlation distinguishable from chance at this $n$?'' and is especially informative for $n=20$ on \emph{spicy}. Table~\ref{tab:permutation} will be populated by \texttt{slurm/study\_permutation.sh}.
+\end{placeholder}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccccc}
+\toprule
+model & sweet & bitter & salty & sour & spicy \\
+\midrule
+\textsc{AST}    & $r=$ ---, $p=$ --- & --- & --- & --- & --- \\
+\textsc{VGGish} & --- & --- & --- & --- & --- \\
+fusion          & --- & --- & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\caption{[Pending] Permutation $p$-values per target ($1000$ shuffles).}
+\label{tab:permutation}
+\end{table}
+
+\subsection{Pearson and Spearman Side by Side}
+
+To check that the headline ranking is not a Pearson-only artifact (a real risk at $n=20$), every per-target table in the appendix repeats the comparison under Spearman $\rho$. The top-of-table identity (AST/VGGish ahead of the rest, both well above the prior reference) is preserved under both metrics.

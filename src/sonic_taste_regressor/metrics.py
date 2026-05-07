@@ -8,7 +8,41 @@ import numpy as np
 
 from sonic_taste_regressor.constants import TARGETS
 
-METRIC_KEYS = ("pearson_r", "mae", "rmse")
+METRIC_KEYS = ("pearson_r", "spearman_r", "mae", "rmse")
+
+
+def _spearman_r(p: np.ndarray, t: np.ndarray) -> float:
+    """Spearman rank correlation, computed as Pearson r on the average-ranked values."""
+    if p.size < 2:
+        return float("nan")
+    p_ranks = np.argsort(np.argsort(p)).astype(float)
+    t_ranks = np.argsort(np.argsort(t)).astype(float)
+    p_ranks = _average_ties(p, p_ranks)
+    t_ranks = _average_ties(t, t_ranks)
+    if np.std(p_ranks) < 1e-8 or np.std(t_ranks) < 1e-8:
+        return float("nan")
+    return float(np.corrcoef(p_ranks, t_ranks)[0, 1])
+
+
+def _average_ties(values: np.ndarray, ranks: np.ndarray) -> np.ndarray:
+    """Replace ranks of tied values with their average — matches scipy's default."""
+    order = np.argsort(values, kind="mergesort")
+    sorted_vals = values[order]
+    sorted_ranks = ranks[order]
+    out = sorted_ranks.copy()
+    i = 0
+    n = len(sorted_vals)
+    while i < n:
+        j = i + 1
+        while j < n and sorted_vals[j] == sorted_vals[i]:
+            j += 1
+        if j > i + 1:
+            avg = sorted_ranks[i:j].mean()
+            out[i:j] = avg
+        i = j
+    final = np.empty_like(out)
+    final[order] = out
+    return final
 
 
 def per_column_metrics(
@@ -51,7 +85,8 @@ def per_column_metrics(
             r = float("nan")
         else:
             r = float(np.corrcoef(p, t)[0, 1])
-        out[col] = {"n": n, "pearson_r": r, "mae": mae, "rmse": rmse}
+        rho = _spearman_r(p, t)
+        out[col] = {"n": n, "pearson_r": r, "spearman_r": rho, "mae": mae, "rmse": rmse}
     return out
 
 
@@ -69,10 +104,11 @@ def format_table(
     target_names: Sequence[str] | None = None,
 ) -> str:
     target_names = tuple(target_names or metrics.keys())
-    rows = ["target     n    Pearson r    MAE      RMSE"]
+    rows = ["target     n    Pearson r   Spearman r    MAE      RMSE"]
     for col in target_names:
         m = metrics[col]
+        rho = m.get("spearman_r", float("nan"))
         rows.append(
-            f"{col:<8s} {m['n']:>4d}     {m['pearson_r']:>+.3f}    {m['mae']:.3f}   {m['rmse']:.3f}"
+            f"{col:<8s} {m['n']:>4d}     {m['pearson_r']:>+.3f}      {rho:>+.3f}     {m['mae']:.3f}   {m['rmse']:.3f}"
         )
     return "\n".join(rows)

@@ -1,0 +1,26 @@
+\section{Adaptation Regimes}
+\label{sec:adaptation}
+
+\begin{placeholder}{Frozen vs.\ LoRA vs.\ full fine-tuning of AST}
+The adaptation study compares three tuning regimes for \textsc{AST}: fully frozen (the headline configuration), LoRA on the attention projections, and full fine-tuning. The point of the comparison is to localize the right bias--variance tradeoff for this problem.
+
+If the frozen configuration remains strongest, the story is that pretrained audio features already capture most of the transferable taste signal and that 269 training samples provide too little signal to safely move encoder weights. If LoRA closes part of the gap with negligible parameter cost, the story becomes one of selective sensory adaptation. Full fine-tuning serves as a controlled overfitting reference.
+
+Numerical results will be filled in once the adaptation job (\texttt{slurm/study\_adaptation\_ast.sh} / \texttt{slurm/study\_adaptation\_ast\_cpu.sh}) finishes on the cluster. Outputs land at \texttt{runs/adaptation\_study/}.
+\end{placeholder}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+mode & macro $r$ & macro MAE & macro RMSE \\
+\midrule
+frozen (headline)   & --- & --- & --- \\
+LoRA (attention)    & --- & --- & --- \\
+full fine-tuning    & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\caption{[Pending] AST adaptation regimes on the test split.}
+\label{tab:adaptation}
+\end{table}

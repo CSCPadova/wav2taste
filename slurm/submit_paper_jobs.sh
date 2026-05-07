@@ -32,6 +32,16 @@ SIG_AST_SOTA_ID=$(submit slurm/significance_ast_vs_sota.sh --dependency="afterok
 SIG_AST_SINGLE_ID=$(submit slurm/significance_ast_vs_single_task.sh --dependency="afterok:${EXPORT_ID}:${SINGLE_ID}")
 SIG_FUSION_AST_ID=$(submit slurm/significance_fusion_vs_ast.sh --dependency="afterok:${EXPORT_ID}:${FUSION_ID}")
 
+# ---- ICLR-readiness studies ------------------------------------------------
+HUMAN_ID=$(submit slurm/study_human_ceiling.sh --dependency="afterok:${EXPORT_ID}:${SOTA_ID}:${FUSION_ID}")
+PERM_ID=$(submit slurm/study_permutation.sh --dependency="afterok:${EXPORT_ID}:${FUSION_ID}")
+RETR_ID=$(submit slurm/study_retrieval.sh --dependency="afterok:${EXPORT_ID}:${FUSION_ID}")
+CKA_ID=$(submit slurm/study_cka.sh --dependency="afterok:${CACHE_DEPS}")
+PROBE_ID=$(submit slurm/study_psychoacoustic_probe.sh --dependency="afterok:${CACHE_DEPS}")
+KFOLD_ID=$(submit slurm/study_kfold.sh --dependency="afterok:${CACHE_DEPS}")
+SAL_ID=$(submit slurm/study_saliency.sh --dependency="afterok:${CORE_ID}")
+XMOD_ID=$(submit slurm/study_crossmodal_verify.sh --dependency="afterok:${CORE_ID}")
+
 echo
 echo "Submitted jobs:"
 echo "  cache gpu: ${GPU_CACHE_IDS[*]}"
@@ -48,5 +58,13 @@ echo "  source eval: $SOURCE_ID"
 echo "  significance ast vs sota: $SIG_AST_SOTA_ID"
 echo "  significance ast vs single-task: $SIG_AST_SINGLE_ID"
 echo "  significance fusion vs ast: $SIG_FUSION_AST_ID"
+echo "  human ceiling: $HUMAN_ID"
+echo "  permutation tests (array): $PERM_ID"
+echo "  retrieval: $RETR_ID"
+echo "  cka: $CKA_ID"
+echo "  psychoacoustic probe: $PROBE_ID"
+echo "  kfold (array): $KFOLD_ID"
+echo "  saliency (gpu): $SAL_ID"
+echo "  crossmodal verify (array): $XMOD_ID"
 echo
 echo "Watch with: squeue --me"

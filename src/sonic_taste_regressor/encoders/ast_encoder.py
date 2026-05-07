@@ -36,11 +36,25 @@ class ASTEncoder(AudioEncoder):
         return self._sr
 
     def forward(self, waveform: Tensor) -> Tensor:
+        feats = self.preprocess_to_input_features(waveform)
+        return self.forward_with_input_features(feats)
+
+    def preprocess_to_input_features(self, waveform: Tensor) -> Tensor:
+        """Run the AST feature extractor over a (B, T) waveform and return the
+        post-processor mel-spec tensor (B, T_mel, F_mel) on the same device.
+
+        Saliency / IG analyses take gradients on this tensor — keeping the
+        processor outside the gradient tape avoids the numpy round-trip that
+        would otherwise break backprop.
+        """
         arrs = [w.detach().cpu().numpy() for w in waveform]
         inputs = self.processor(arrs, sampling_rate=self._sr, return_tensors="pt")
-        inputs = {k: v.to(waveform.device) for k, v in inputs.items()}
-        outputs = self.model(**inputs)
-        # AST produces a (B, T, C) sequence; the CLS token sits at position 0
-        # (and the distillation token at position 1). We average them.
+        return inputs["input_values"].to(waveform.device)
+
+    def forward_with_input_features(self, input_features: Tensor) -> Tensor:
+        """Run AST over a pre-extracted mel-spec tensor and return the pooled
+        CLS+distill embedding. Differentiable end-to-end in `input_features`.
+        """
+        outputs = self.model(input_values=input_features)
         cls_dist = outputs.last_hidden_state[:, :2, :].mean(dim=1)
         return cls_dist

@@ -1,0 +1,32 @@
+\section{Source-Aware Evaluation and Label Noise}
+\label{sec:source}
+
+The test set is composed of 20 real-music clips (\emph{valentina}) and 20 generated-music clips (\emph{tasty-musicgen}); aggregate metrics could mask source-specific failure. Table~\ref{tab:source-eval} reports macro Pearson $r$ for the headline configurations broken down by source.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+method & overall (n=40) & tasty-musicgen (n=20) & valentina (n=20) \\
+\midrule
+\textsc{AST}                  & +0.674 & +0.581 & +0.613 \\
+\textsc{VGGish}               & +0.671 & +0.483 & +0.589 \\
+\textsc{ast-5head-ref}        & +0.556 & +0.454 & \textbf{+0.767} \\
+\textsc{AST} single-task      & +0.703 & +0.486 & +0.654 \\
+\textbf{Fusion} (\textsc{AST}+\textsc{VGGish}) & \textbf{+0.736} & \textbf{+0.600} & +0.661 \\
+\midrule
+\emph{inter-rater r ceiling (mean over tastes)} & --- & 0.252 & 0.603 \\
+\bottomrule
+\end{tabular}
+\caption{Source-aware macro Pearson $r$. The bottom row is the mean of the per-taste leave-one-out inter-rater $r$ values from Section~\ref{sec:ceiling} (valentina mean over five tastes; tasty-musicgen mean over four available tastes, spicy excluded). Read each model row in the column relative to that ceiling.}
+\label{tab:source-eval}
+\end{table}
+
+Three observations matter for the paper's narrative.
+
+\paragraph{The five-head reference is source-specialized in part because of label noise.} \textsc{ast-5head-ref} is the best model on \emph{valentina} ($+0.767$) but the worst on \emph{tasty-musicgen} ($+0.454$). Read against the inter-rater ceiling (valentina $\approx 0.60$, tasty-musicgen $\approx 0.25$), the picture is more nuanced. \textsc{ast-5head-ref}'s $0.767$ on valentina is well above individual-rater agreement, suggesting it has fit consensus structure on a relatively clean labeled set. Its $0.454$ on tasty-musicgen is lower in absolute terms but still well above that source's $\approx 0.25$ rater ceiling. The frozen multi-task models perform more evenly across the two sources: lower than the reference on valentina, comparable on tasty-musicgen.
+
+\paragraph{Fusion is the most consistent configuration.} The late \textsc{AST}+\textsc{VGGish} fusion is the best on \emph{tasty-musicgen} and second-best on \emph{valentina}, the only configuration that places in the top two on both sources. This complements the aggregate complementarity finding (Section~\ref{sec:fusion}): fusing two backbones with different inductive biases yields a model that is also less brittle under source shift.
+
+\paragraph{Consequence for claim scope.} Aggregate metrics conflate two effects: source-specific representation match and source-specific label noise. The honest reading is that the prior baseline is excellent at fitting clean real-music labels, the frozen multi-task setup trades peak real-music performance for noise robustness on the messier generated-music labels, and the fusion variant is the only one that is not dominated on either source.

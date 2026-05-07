@@ -1,0 +1,30 @@
+\section{Imbalance and Negative Results}
+\label{sec:imbalance}
+
+Two encoders perform poorly on \emph{spicy} in the headline benchmark: \textsc{CLAP} ($r = +0.314$) and \textsc{Omar-RQ} ($r = -0.566$, the only negative correlation in the suite). To separate sparse-supervision effects from representation effects, we train each of these encoders under three regimes: (i) the headline multi-task objective; (ii) a frequency-weighted variant that upweights rarer tastes including \emph{spicy}; and (iii) a single-task \emph{spicy}-only head trained on the spicy-labeled subset alone.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+encoder & variant & macro $r$ & macro MAE & spicy $r$ \\
+\midrule
+\textsc{CLAP}    & multi-task            & +0.426 & 0.144 & +0.314 \\
+\textsc{CLAP}    & weighted              & \textbf{+0.447} & \textbf{0.140} & \textbf{+0.373} \\
+\textsc{CLAP}    & spicy-only            & +0.236 & 0.132 & +0.236 \\
+\midrule
+\textsc{Omar-RQ} & multi-task            & \textbf{+0.356} & \textbf{0.141} & $-0.185$ \\
+\textsc{Omar-RQ} & weighted              & +0.275 & 0.145 & $\mathbf{-0.566}$ \\
+\textsc{Omar-RQ} & spicy-only            & $-0.324$ & 0.153 & $-0.324$ \\
+\bottomrule
+\end{tabular}
+\caption{Imbalance study on the two weakest encoders. Bold marks the best entry per encoder per metric.}
+\label{tab:imbalance}
+\end{table}
+
+The two encoders give opposite stories. For \textsc{CLAP}, frequency weighting yields a small uniform improvement; the underlying representation does carry a weak \emph{spicy} signal that better-balanced supervision can amplify. For \textsc{Omar-RQ}, the same intervention is actively harmful: macro $r$ drops, and the \emph{spicy} correlation becomes \emph{more} negative, as if the head fits a coherent direction in the embedding space that anti-correlates with the human \emph{spicy} ratings on the test items. The \emph{spicy}-only head is catastrophic for both encoders, but for \textsc{Omar-RQ} every taste collapses to the same negative correlation, indicating that the head simply learns the spicy-only training residual rather than any useful signal.
+
+The interpretation: \emph{the representation is the bottleneck, not the supervision imbalance}. \textsc{CLAP} embeddings preserve a small amount of useful spicy information that a balanced loss can amplify. \textsc{Omar-RQ} embeddings appear systematically misaligned with human \emph{spicy} ratings; no reweighting trick can fix this, and stronger supervision on \emph{spicy} alone makes the misalignment worse. This is a meaningful negative finding: a music-self-supervised representation can encode information that is not just absent but \emph{anti-correlated} with a perceptual axis humans annotate.
+
+The mechanistic analysis in Section~\ref{sec:mechanistic} (CKA, psychoacoustic probes) provides an independent test of this representation-bottleneck hypothesis.
