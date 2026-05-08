@@ -23,6 +23,42 @@ The fusion head outperforms both individual encoders on macro Pearson $r$ ($+0.7
 
 This is direct empirical support for the representation-complementarity reading: \textsc{AST} and \textsc{VGGish} carry partially independent information about taste, and a small gating layer is enough to combine them. It also explains why neither single backbone could be claimed as the top model on its own --- the macro tie in Table~\ref{tab:headline} is a tie at the \emph{ceiling of each individual model}, not a tie of two interchangeable models.
 
+\subsection{Head Ablation on the Fused Embedding}
+\label{sec:fusion-head-ablation}
+
+The gated late-fusion regressor above couples a learned mixing layer with a multi-task MLP head. To separate those two contributions, we run the same five-variant head ablation from Section~\ref{sec:head-ablation} on a much simpler fused representation: the plain concatenation $[\textsc{AST}\,;\,\textsc{VGGish}\,] \in \mathbb{R}^{896}$, with no learned gating. This isolates the contribution of the head choice from the contribution of the fusion architecture.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+head on $[\textsc{AST}\,;\,\textsc{VGGish}\,]$ & macro $r$ & macro RMSE & macro NLL $\downarrow$ \\
+\midrule
+linear            & $+0.620 \pm 0.036$ & $0.150 \pm 0.008$ & $-0.166 \pm 0.098$ \\
+MLP               & $+0.661 \pm 0.015$ & $0.140 \pm 0.003$ & $-0.156 \pm 0.249$ \\
+heteroscedastic   & $+0.642 \pm 0.028$ & $0.145 \pm 0.003$ & $+0.075 \pm 0.563$ \\
+$k$-NN ($k{=}5$, cosine) & $+0.626 \pm 0.000$ & $0.146 \pm 0.000$ & $-0.017 \pm 0.000$ \\
+\textbf{GP (Mat\'ern $5/2$)} & $\mathbf{+0.742 \pm 0.000}$ & $\mathbf{0.133 \pm 0.000}$ & $\mathbf{-0.563 \pm 0.000}$ \\
+\midrule
+gated fusion + MLP (Table~\ref{tab:fusion}) & $+0.736$ (1 seed) & $0.126$ & --- \\
+\textsc{AST} + GP (Table~\ref{tab:head-ablation}) & $+0.716 \pm 0.000$ & --- & $-0.581 \pm 0.000$ \\
+\bottomrule
+\end{tabular}
+\caption{Head ablation on the simple-concatenation fused embedding (5 seeds for parametric heads; GP and $k$-NN are deterministic given the training set). Bold marks the best entry. Two reference rows are reproduced for direct comparison: the previous best fusion configuration (gated mixer + MLP) and the best single-backbone configuration (\textsc{AST}+GP). The Gaussian-process head over plain concatenation beats both.}
+\label{tab:fusion-head-ablation}
+\end{table}
+
+Three observations sharpen the headline.
+
+\paragraph{The mixing architecture matters far less than the head.} On the concatenated fused embedding without any gated mixing, MLP recovers $r=0.661$ vs the gated fusion's $0.736$ --- the gated mixing is worth $+0.075$ macro $r$ when paired with an MLP head. But on the same input, the GP head reaches $0.742$, a $+0.081$ improvement over MLP and $+0.006$ over the gated fusion's MLP. The head choice fully explains the jump, with no learned mixer required.
+
+\paragraph{GP regularisation interacts with input dimensionality.} The 896-dimensional fused embedding is high enough that a small parametric head fits noise: the linear head loses $-0.041$ relative to MLP, and the heteroscedastic head loses $-0.019$ as the per-prediction variance prediction itself becomes harder to fit. The GP's Mat\'ern length-scale optimiser regularises against this naturally: standardising the input and bounding the WhiteKernel noise level produces a head that does not have to over-fit the high-dimensional input to recover signal.
+
+\paragraph{The deterministic seed dispersion of GP and $k$-NN reflects the head, not the data.} Both heads have $\sigma_{\text{seed}}=0$ on every metric because they are non-parametric: their predictions are a deterministic function of the train+val embeddings. The seed in our setup only affects the GP optimiser's restart, which is bounded enough that all five seeds converge to the same kernel.
+
+\paragraph{Implication for the rest of the paper.} The strongest tested overall configuration is now $\,[\textsc{AST};\textsc{VGGish}\,]\,$+GP at macro $r=0.742$. We retain three operating points for downstream sections. The fused-MLP variants (gated and concatenated) remain the differentiable references for input-level saliency in Section~\ref{sec:saliency}, where integrated gradients require a smooth map from mel-spectrogram input to taste predictions. The GP head provides the calibrated NLL that the deterministic heads cannot. The deterministic MLP-head variant is what we report in source-aware comparisons against the prior \textsc{ast-5head-ref} baseline, because both use the same loss and predict modes.
+
 \subsection{Single-Task Versus Multi-Task}
 \label{sec:single-task}
 

@@ -156,4 +156,16 @@ Two of the five families produce strong agreement; two fail.
 
 The aggregate picture is that the model has learned at least one canonical sound--taste correspondence (consonance$\to$sweet, dissonance$\to$bitter) and partially learned another (tempo$\to$spicy/sour), without explicit supervision from synthetic stimuli. This is the strongest mechanistic claim the paper can make: it is not just fitting consensus labels, it is reproducing documented psychophysical relations on controlled inputs.
 
-\paragraph{What remains unresolved.} One mechanistic question is still open: whether intermediate layers of the transformer encoders retain cleaner taste signal than the published pooled output, especially for \textsc{Omar-RQ} on \emph{spicy}. The codebase already supports layer-wise extraction and probing, but the run is not complete enough to claim a result here. We therefore treat layer-wise probing as a next experiment rather than leaving a placeholder figure in the main text.
+\subsection{Per-Head Attention Knockout}
+\label{sec:knockout}
+
+\begin{placeholder}{Per-(layer, head) AST attention knockout}
+The cross-modal verification above tests \emph{external} stimuli; this subsection will test \emph{internal} causality. We mask one attention head at a time --- 12 layers $\times$ 12 heads $=$ 144 cells --- and record the per-taste Pearson $r$ drop on the test split. The cells whose knockout drops a given taste's $r$ the most are the heads that carry that taste's signal. Pairing this with the integrated-gradient maps in Section~\ref{sec:saliency} converts the visual story into a causal one (which heads attend to which time--frequency regions for which taste). The job is queued on the cluster (\texttt{slurm/study\_head\_knockout.sh}); we will fold its results into this subsection in the next revision.
+\end{placeholder}
+
+\subsection{Layer-Wise Probing}
+\label{sec:layer-probe}
+
+\begin{placeholder}{Per-encoder per-layer pooled probe}
+Every encoder in the headline benchmark uses its published pooled output. For the five transformer-based encoders (\textsc{AST}, \textsc{HuBERT}, \textsc{MERT}, \textsc{CLAP}, \textsc{Omar-RQ}) the published output is one of many available choices. Prior work on speech SSL \citep{pasad2021layerwise} and language models \citep{tenney2019pipeline} shows that intermediate layers can preserve task-relevant signal that the final layer has already abstracted away. The repo already supports per-layer extraction (\texttt{forward\_layered}) and per-layer caching (\texttt{sonic-taste-cache --layered}); the layer-ablation study sweeps every layer with the same MLP head used elsewhere. The hypothesis being tested: \textsc{Omar-RQ}, which collapses on \emph{spicy} ($r=-0.566$) under the published pooled output, should have at least one intermediate layer where the spicy signal is still present. The cluster job is queued (\texttt{slurm/study\_layer\_ablation.sh}) and will be folded in once results land.
+\end{placeholder}

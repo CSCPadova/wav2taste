@@ -1,0 +1,31 @@
+\section{Train-Size Scaling}
+\label{sec:scaling}
+
+The headline configurations are trained on $n_{\text{train}}=269$ items. A natural reviewer question is whether this is enough: have the per-encoder learning curves converged, or would more data move the leaderboard? We answer this empirically by re-running the frozen MLP head at four train-set sizes ($\{0.10, 0.30, 0.60, 1.00\} \times n_{\text{train}}$) on three configurations: \textsc{AST} alone, \textsc{VGGish} alone, and the simple concatenation $[\textsc{AST};\textsc{VGGish}]$. Three seeds per cell. The held-out test set is unchanged.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{rcccc}
+\toprule
+fraction & $n_{\text{train}}$ & \textsc{AST} & \textsc{VGGish} & $[\textsc{AST};\textsc{VGGish}]$ \\
+\midrule
+$0.10$ & $\;\;27$ & $+0.394 \pm 0.052$ & $+0.377 \pm 0.099$ & $+0.405 \pm 0.053$ \\
+$0.30$ & $\;\;81$ & $+0.563 \pm 0.050$ & $+0.529 \pm 0.098$ & $+0.554 \pm 0.089$ \\
+$0.60$ & $161$    & $+0.566 \pm 0.059$ & $+0.578 \pm 0.026$ & $+0.622 \pm 0.048$ \\
+$1.00$ & $269$    & $+0.658 \pm 0.004$ & $+0.666 \pm 0.006$ & $+0.665 \pm 0.007$ \\
+\bottomrule
+\end{tabular}
+\caption{Test macro Pearson $r$ as a function of train-set fraction (frozen MLP head; mean $\pm$ std over 3 seeds). The held-out test split is fixed at the values from Section~\ref{sec:dataset}. The fused row is the simple concatenation $[\textsc{AST};\textsc{VGGish}]$; the GP-head version of that fused row is reported separately in Section~\ref{sec:fusion-head-ablation} ($r=0.742$ at $n_{\text{train}}=269$).}
+\label{tab:scaling}
+\end{table}
+
+Three patterns matter for the paper's claim scope.
+
+\paragraph{The curves have not flattened at $n_{\text{train}}=269$.} All three configurations gain between $+0.04$ and $+0.09$ macro $r$ from the $0.60$ to $1.00$ row --- a derivative that is not yet near zero at the right end of the curve. The model search reported elsewhere in the paper is therefore not a final ceiling; it is the best configuration \emph{at the data scale this dataset currently affords}. We treat the leaderboard as a current snapshot rather than an asymptotic claim.
+
+\paragraph{Fusion's win is data-dependent.} The fused concatenation matches \textsc{VGGish} alone at $n_{\text{train}}=269$ ($+0.665$ vs $+0.666$) but pulls clearly ahead at $n_{\text{train}}=161$ ($+0.622$ vs $+0.578$, $+0.044$). Concatenation provides extra capacity that helps most where the head still has slack to absorb the extra dimensions; at full data the MLP saturates on either single backbone. This is consistent with the observation in Section~\ref{sec:fusion-head-ablation} that swapping the MLP for a GP head on the fused embedding lifts $r$ from $0.665$ to $0.742$: the head, not the input, is the bottleneck at full data.
+
+\paragraph{Per-seed variance shrinks as $n$ grows.} \textsc{AST} std drops from $0.052$ to $0.004$, \textsc{VGGish} from $0.099$ to $0.006$. At the smallest fraction the held-out-fold metric is dominated by which 27 training items happened to be sampled; by full data, the head has converged on the same solution across seeds. The implication for Section~\ref{sec:robustness}'s seed-stability claim is that the published $\pm 0.012$/$0.010$ macro-$r$ confidence intervals are indeed at the small end of the seed-dispersion vs.\ training-fraction curve, not an artefact of seed cherry-picking.
+
+\paragraph{What this does not bound.} These curves train one head architecture (MLP). A scaling study with the GP head would need a different protocol because GP fit time grows cubically with $n$; we leave it to future work, and note that the GP head's win on the full data ($r=0.742$ vs $0.665$ for MLP at $n=269$) is exactly the regime where the most cost-effective gain at \emph{this} data scale comes from the head, not from acquiring more data.
