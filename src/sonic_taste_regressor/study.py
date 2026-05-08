@@ -29,6 +29,17 @@ from sonic_taste_regressor.analysis import (
 )
 from sonic_taste_regressor.cache import DEFAULT_CACHE_ROOT, build_cache, cache_exists, load_cache
 from sonic_taste_regressor.constants import DATASET_ID, TARGETS
+from sonic_taste_regressor.diagnostics import (
+    cca_report,
+    crossvalidated_cca,
+    geometry_report,
+    mahalanobis_ambiguity,
+    mahalanobis_report,
+    predictability_report,
+    predictability_vs_reliability,
+    stimulus_geometry,
+    write_summary,
+)
 from sonic_taste_regressor.eval import predict_checkpoint
 from sonic_taste_regressor.losses import freq_balanced_weights, masked_mse, weighted_masked_mse
 from sonic_taste_regressor.metrics import METRIC_KEYS, format_table, macro_metrics, per_column_metrics
@@ -1893,6 +1904,148 @@ def _slice_layer_as_cache(
     }
 
 
+def run_mahalanobis(args: argparse.Namespace) -> None:
+    """Per-taste Mahalanobis ambiguity preservation, after Frommholz et al."""
+    bundle = load_prediction_bundle(args.predictions)
+    summary = mahalanobis_ambiguity(bundle, ridge=args.ridge)
+    summary["predictions_path"] = str(args.predictions)
+    summary["label"] = bundle.label
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    write_summary(out / "summary.json", summary)
+    (out / "report.md").write_text(mahalanobis_report(summary))
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_geometry(args: argparse.Namespace) -> None:
+    """Mantel and Procrustes diagnostics on stimulus-stimulus distance matrices."""
+    bundle = attach_sources(load_prediction_bundle(args.predictions))
+    summary = stimulus_geometry(
+        bundle,
+        n_permutations=args.n_permutations,
+        rng_seed=args.seed,
+        by_source=args.by_source,
+    )
+    summary["kind"] = "stimulus_geometry"
+    summary["predictions_path"] = str(args.predictions)
+    summary["label"] = bundle.label
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    write_summary(out / "summary.json", summary)
+    (out / "report.md").write_text(geometry_report(summary))
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_cca(args: argparse.Namespace) -> None:
+    """5-fold cross-validated CCA between cached encoder embeddings and taste targets.
+
+    Loads the cached embeddings from ``--cache-root/<encoder>`` and the dataset
+    targets from the HF dataset, restricts to the requested split, and reports
+    per-fold canonical correlations.
+    """
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    target_names = list(TARGETS)
+    if args.exclude_spicy and "spicy" in target_names:
+        target_names = [t for t in target_names if t != "spicy"]
+    target_indices = [list(TARGETS).index(t) for t in target_names]
+
+    summaries: dict[str, dict[str, object]] = {}
+    for encoder in args.encoders:
+        cache = load_cache(encoder, root=args.cache_root)
+        embeddings, targets, masks, _ids = _gather_split_xy(cache, args.split, target_indices)
+        try:
+            summary = crossvalidated_cca(
+                embeddings,
+                targets,
+                masks,
+                n_components=args.n_components,
+                n_splits=args.n_splits,
+                rng_seed=args.seed,
+            )
+        except ValueError as exc:
+            summary = {"kind": "cca", "error": str(exc)}
+        summary["encoder"] = encoder
+        summary["target_names"] = target_names
+        summary["split"] = args.split
+        summaries[encoder] = summary
+
+    payload = {
+        "kind": "cca",
+        "split": args.split,
+        "n_components": int(args.n_components),
+        "n_splits": int(args.n_splits),
+        "exclude_spicy": bool(args.exclude_spicy),
+        "target_names": target_names,
+        "per_encoder": summaries,
+    }
+    write_summary(out / "summary.json", payload)
+
+    lines = ["# Cross-validated CCA across encoders", "",
+             f"- Split: {args.split}",
+             f"- Components: {args.n_components}; folds: {args.n_splits}",
+             f"- Targets: {', '.join(target_names)}",
+             "",
+             "| encoder | mean canonical r (1) | mean canonical r (2) | n_obs |",
+             "|---|---:|---:|---:|"]
+    for encoder, summary in summaries.items():
+        if "error" in summary:
+            lines.append(f"| {encoder} | error | error | -- |")
+            continue
+        means = summary["mean_per_component"]
+        n = summary["n_observed"]
+        c1 = means[0] if len(means) > 0 else float("nan")
+        c2 = means[1] if len(means) > 1 else float("nan")
+        lines.append(f"| {encoder} | {c1:.3f} | {c2:.3f} | {n} |")
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
+def run_predictability_vs_reliability(args: argparse.Namespace) -> None:
+    """Predictability vs inter-rater reliability scatter, after Frommholz et al."""
+    from sonic_taste_regressor.inter_rater import INTER_RATER_R
+
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    bundles = [attach_sources(load_prediction_bundle(p)) for p in args.predictions]
+    if args.labels is not None and len(args.labels) != len(args.predictions):
+        raise ValueError("--labels must have the same length as --predictions")
+    labels = args.labels or [b.label or path.stem for b, path in zip(bundles, args.predictions)]
+
+    per_label: dict[str, dict[str, object]] = {}
+    for bundle, label in zip(bundles, labels):
+        bundle.label = label
+        by_src = metrics_by_source(bundle)
+        per_target_pearson: dict[str, dict[str, float | None]] = {}
+        for source, payload in by_src.items():
+            metrics = payload["metrics"]
+            per_target_pearson[source] = {
+                taste: metrics.get(taste, {}).get("pearson_r")
+                for taste in bundle.target_names
+            }
+        summary = predictability_vs_reliability(
+            per_target_pearson=per_target_pearson,
+            inter_rater=INTER_RATER_R,
+            sources=sorted(set(per_target_pearson.keys())),
+            targets=bundle.target_names,
+        )
+        per_label[label] = summary
+
+    payload = {
+        "kind": "predictability_vs_reliability",
+        "labels": labels,
+        "per_label": per_label,
+    }
+    write_summary(out / "summary.json", payload)
+    lines = ["# Predictability vs inter-rater reliability", ""]
+    for label, summary in per_label.items():
+        lines += [f"## {label}", ""]
+        lines.append(predictability_report(summary))
+        lines.append("")
+    (out / "report.md").write_text("\n".join(lines))
+    log.info("wrote %s", out / "summary.json")
+
+
 def run_layer_ablation(args: argparse.Namespace) -> None:
     """Probe each transformer layer with the same MLP head used elsewhere."""
     from sonic_taste_regressor.cache import load_layered_cache
@@ -2741,6 +2894,47 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--device", default=None)
     sc.add_argument("--output-dir", type=Path, default=None)
     sc.set_defaults(func=run_scaling)
+
+    mah = sub.add_parser("mahalanobis",
+                         help="per-taste Mahalanobis-distance ambiguity preservation "
+                              "(after Frommholz et al., TISMIR 2026)")
+    mah.add_argument("--predictions", type=Path, required=True)
+    mah.add_argument("--ridge", type=float, default=1e-3)
+    mah.add_argument("--output-dir", type=Path, required=True)
+    mah.set_defaults(func=run_mahalanobis)
+
+    geom = sub.add_parser("geometry",
+                          help="Mantel and Procrustes diagnostics on stimulus-stimulus "
+                               "distance matrices (after Spanio et al., SMC 2026)")
+    geom.add_argument("--predictions", type=Path, required=True)
+    geom.add_argument("--n-permutations", type=int, default=10_000)
+    geom.add_argument("--seed", type=int, default=42)
+    geom.add_argument("--no-by-source", dest="by_source", action="store_false")
+    geom.set_defaults(by_source=True)
+    geom.add_argument("--output-dir", type=Path, required=True)
+    geom.set_defaults(func=run_geometry)
+
+    cca = sub.add_parser("cca",
+                         help="cross-validated CCA between cached encoder embeddings "
+                              "and 5-D taste targets (after Spanio et al., SMC 2026)")
+    cca.add_argument("--encoders", nargs="+", required=True)
+    cca.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)
+    cca.add_argument("--split", default="test", choices=("train", "val", "test"))
+    cca.add_argument("--n-components", type=int, default=4)
+    cca.add_argument("--n-splits", type=int, default=5)
+    cca.add_argument("--exclude-spicy", action="store_true",
+                     help="drop the spicy column before fitting CCA (default false)")
+    cca.add_argument("--seed", type=int, default=42)
+    cca.add_argument("--output-dir", type=Path, required=True)
+    cca.set_defaults(func=run_cca)
+
+    pvr = sub.add_parser("predictability-vs-reliability",
+                         help="scatter / pooled correlation between per-target model r and "
+                              "per-source inter-rater r (after Frommholz et al., TISMIR 2026)")
+    pvr.add_argument("--predictions", nargs="+", type=Path, required=True)
+    pvr.add_argument("--labels", nargs="*", default=None)
+    pvr.add_argument("--output-dir", type=Path, required=True)
+    pvr.set_defaults(func=run_predictability_vs_reliability)
 
     layer = sub.add_parser("layer-ablation",
                            help="probe each transformer layer's pooled embedding "
