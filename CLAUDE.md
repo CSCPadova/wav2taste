@@ -8,6 +8,8 @@ Modular ablation suite for predicting **5 taste ratings** (`sweet`, `bitter`, `s
 
 The architecture is intentionally simple: `audio → swappable encoder → MLP head → sigmoid → 5 outputs`. The encoder is the variable; everything else is fixed.
 
+A second layer on top of that core (`study.py`, `analysis.py`, `probes.py`, `cka.py`, `synthesis.py`, `inter_rater.py`) drives the paper's analyses — fusion, k-fold, head/layer ablations, saliency, CKA, psychoacoustic probes, crossmodal verification, human-ceiling. Subcommands of `sonic-taste-study` are documented in `README.md`.
+
 ## Hard constraints — don't change these without asking
 
 - **`TARGETS` order is load-bearing.** It's `("sweet", "bitter", "salty", "sour", "spicy")` in `constants.py`. Saved checkpoints index outputs by position; reordering silently breaks every existing run.
@@ -25,6 +27,7 @@ uv run sonic-taste-train --encoder <name>
 uv run sonic-taste-eval  --checkpoint runs/<name>/best.pt
 uv run sonic-taste-sota                   # paper baseline: 5 separate AST regressors
 uv run sonic-taste-compare                # paper-ready comparison table from runs/*
+uv run sonic-taste-study <subcommand>     # paper studies (fusion, kfold, cka, saliency, …); see README.md
 ```
 
 Default workflow uses **frozen encoders + on-disk embedding cache**. That's what makes ablations fast (seconds per run after the cache is built). For full fine-tuning: `--no-cache --no-freeze`.
@@ -63,13 +66,21 @@ src/sonic_taste_regressor/
 ├── losses.py             # masked_mse, weighted variant, freq_balanced_weights
 ├── metrics.py            # per-column Pearson r / MAE / RMSE
 ├── model.py              # TasteRegressor: encoder + MLP + sigmoid
+├── analysis.py           # PredictionBundle, bootstrap CIs, source-stratified metrics
+├── inter_rater.py        # hard-coded human-ceiling agreements per source/taste
+├── probes.py             # Ridge probes: embeddings → psychoacoustic features
+├── cka.py                # linear CKA similarity between encoder pairs
+├── synthesis.py          # synthetic stimuli for crossmodal verification
 ├── cache.py              # precompute frozen embeddings (CLI)
 ├── train.py              # train head (CLI)
 ├── eval.py               # evaluate checkpoint (CLI)
 ├── sota.py               # 5 per-taste AST regressors as paper baseline (CLI)
 ├── compare.py            # aggregate runs/*/summary.json → md+tex table (CLI)
+├── study.py              # paper studies dispatcher (CLI, many subcommands)
 └── encoders/             # one file per encoder; registered via @register
 ```
+
+The repo also has `paper/` (LaTeX manuscript + `make_figures.py` + `fetch_runs.sh`) and `pearson/` (per-source inter-rater rating tables consumed by `inter_rater.py`).
 
 ## Sibling project
 

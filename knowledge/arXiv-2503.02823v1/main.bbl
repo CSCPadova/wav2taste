@@ -1,0 +1,627 @@
+\begin{thebibliography}{65}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Abbasiantaeb et~al.(2024)Abbasiantaeb, Yuan, Kanoulas, and
+  Aliannejadi]{abbasiantaeb_llm_human_conversation_2024}
+Zahra Abbasiantaeb, Yifei Yuan, Evangelos Kanoulas, and Mohammad Aliannejadi.
+\newblock Let the {LLMs} {Talk}: {Simulating} {Human}-to-{Human}
+  {Conversational} {QA} via {Zero}-{Shot} {LLM}-to-{LLM} {Interactions}.
+\newblock In \emph{Proceedings of the 17th ACM International Conference on Web
+  Search and Data Mining}, WSDM '24, page 8–17, New York, NY, USA, 2024.
+  Association for Computing Machinery.
+\newblock ISBN 9798400703713.
+\newblock \doi{10.1145/3616855.3635856}.
+\newblock URL \url{https://doi.org/10.1145/3616855.3635856}.
+
+\bibitem[Agostinelli et~al.(2023)Agostinelli, Denk, Borsos, Engel, Verzetti,
+  Caillon, Huang, Jansen, Roberts, Tagliasacchi, Sharifi, Zeghidour, and
+  Frank]{agostinelli_musiclm_2023}
+Andrea Agostinelli, Timo~I. Denk, Zalán Borsos, Jesse Engel, Mauro Verzetti,
+  Antoine Caillon, Qingqing Huang, Aren Jansen, Adam Roberts, Marco
+  Tagliasacchi, Matt Sharifi, Neil Zeghidour, and Christian Frank.
+\newblock {MusicLM}: {Generating} {Music} {From} {Text}.
+\newblock \emph{arXiv}, January 2023.
+\newblock \doi{10.48550/arXiv.2301.11325}.
+\newblock URL \url{http://arxiv.org/abs/2301.11325}.
+
+\bibitem[Alayrac et~al.(2022)Alayrac, Donahue, Luc, Miech, Barr, Hasson, Lenc,
+  Mensch, Millican, Reynolds, Ring, Rutherford, Cabi, Han, Gong, Samangooei,
+  Monteiro, Menick, Borgeaud, Brock, Nematzadeh, Sharifzadeh, Bi\'{n}kowski,
+  Barreira, Vinyals, Zisserman, and Simonyan]{alayrac_flamingo_2022}
+Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr,
+  Yana Hasson, Karel Lenc, Arthur Mensch, Katherine Millican, Malcolm Reynolds,
+  Roman Ring, Eliza Rutherford, Serkan Cabi, Tengda Han, Zhitao Gong, Sina
+  Samangooei, Marianne Monteiro, Jacob~L Menick, Sebastian Borgeaud, Andy
+  Brock, Aida Nematzadeh, Sahand Sharifzadeh, Miko\l~aj Bi\'{n}kowski, Ricardo
+  Barreira, Oriol Vinyals, Andrew Zisserman, and Kar\'{e}n Simonyan.
+\newblock Flamingo: a visual language model for few-shot learning.
+\newblock In S.~Koyejo, S.~Mohamed, A.~Agarwal, D.~Belgrave, K.~Cho, and A.~Oh,
+  editors, \emph{Advances in Neural Information Processing Systems}, volume~35,
+  pages 23716--23736. Curran Associates, Inc., 2022.
+\newblock URL
+  \url{https://proceedings.neurips.cc/paper_files/paper/2022/file/960a172bc7fbf0177ccccbb411a7d800-Paper-Conference.pdf}.
+
+\bibitem[Argstatter(2016)]{heike_psychology_2016}
+Heike Argstatter.
+\newblock Perception of basic emotions in music: Culture-specific or
+  multicultural?
+\newblock \emph{Psychology of Music}, 44\penalty0 (4):\penalty0 674--690, 2016.
+\newblock \doi{10.1177/0305735615589214}.
+\newblock URL \url{https://doi.org/10.1177/0305735615589214}.
+
+\bibitem[Bahar et~al.(2019)Bahar, Bieschke, and Ney]{bahar_ieee_2019}
+Parnia Bahar, Tobias Bieschke, and Hermann Ney.
+\newblock A comparative study on end-to-end speech to text translation.
+\newblock In \emph{2019 IEEE Automatic Speech Recognition and Understanding
+  Workshop (ASRU)}, pages 792--799, 2019.
+\newblock \doi{10.1109/ASRU46091.2019.9003774}.
+
+\bibitem[Bender et~al.(2021)Bender, Gebru, McMillan-Major, and
+  Shmitchell]{bender_stochastic_parrots_2021}
+Emily~M. Bender, Timnit Gebru, Angelina McMillan-Major, and Shmargaret
+  Shmitchell.
+\newblock On the dangers of stochastic parrots: Can language models be too big?
+\newblock In \emph{Proceedings of the 2021 ACM Conference on Fairness,
+  Accountability, and Transparency}, FAccT '21, page 610–623, New York, NY,
+  USA, 2021. Association for Computing Machinery.
+\newblock ISBN 9781450383097.
+\newblock \doi{10.1145/3442188.3445922}.
+\newblock URL \url{https://doi.org/10.1145/3442188.3445922}.
+
+\bibitem[Boscher et~al.(2024)Boscher, Largeron, Eglin, and
+  Egyed-Zsigmond]{boscher_sense-lm_2024}
+Cédric Boscher, Christine Largeron, Véronique Eglin, and Elöd
+  Egyed-Zsigmond.
+\newblock {SENSE}-{LM} : {A} {Synergy} between a {Language} {Model} and
+  {Sensorimotor} {Representations} for {Auditory} and {Olfactory} {Information}
+  {Extraction}.
+\newblock In Yvette Graham and Matthew Purver, editors, \emph{Findings of the
+  {Association} for {Computational} {Linguistics}: {EACL} 2024}, pages
+  1695--1711, St. Julian's, Malta, March 2024. Association for Computational
+  Linguistics.
+\newblock URL \url{https://aclanthology.org/2024.findings-eacl.119}.
+
+\bibitem[Copet et~al.(2023)Copet, Kreuk, Gat, Remez, Kant, Synnaeve, Adi, and
+  Défossez]{copet_simple_2024}
+Jade Copet, Felix Kreuk, Itai Gat, Tal Remez, David Kant, Gabriel Synnaeve,
+  Yossi Adi, and Alexandre Défossez.
+\newblock Simple and controllable music generation.
+\newblock In \emph{Thirty-seventh Conference on Neural Information Processing
+  Systems}, 2023.
+
+\bibitem[Crisinel and Spence(2010{\natexlab{a}})]{crisinel_as_2010}
+A.-S. Crisinel and C.~Spence.
+\newblock As bitter as a trombone: {Synesthetic} correspondences in
+  nonsynesthetes between tastes/flavors and musical notes.
+\newblock \emph{Attention, Perception \& Psychophysics}, 72\penalty0
+  (7):\penalty0 1994--2002, October 2010{\natexlab{a}}.
+\newblock ISSN 1943-3921, 1943-393X.
+\newblock \doi{10.3758/APP.72.7.1994}.
+\newblock URL \url{http://link.springer.com/10.3758/APP.72.7.1994}.
+
+\bibitem[Crisinel and Spence(2009)]{crisinel_implicit_2009}
+Anne-Sylvie Crisinel and Charles Spence.
+\newblock Implicit association between basic tastes and pitch.
+\newblock \emph{Neuroscience Letters}, 464\penalty0 (1):\penalty0 39--42,
+  October 2009.
+\newblock ISSN 0304-3940.
+\newblock \doi{10.1016/j.neulet.2009.08.016}.
+\newblock URL
+  \url{https://www.sciencedirect.com/science/article/pii/S0304394009010866}.
+
+\bibitem[Crisinel and Spence(2010{\natexlab{b}})]{crisinel_sweet_2010}
+Anne-Sylvie Crisinel and Charles Spence.
+\newblock A {Sweet} {Sound}? {Food} {Names} {Reveal} {Implicit} {Associations}
+  between {Taste} and {Pitch}.
+\newblock \emph{Perception}, 39\penalty0 (3):\penalty0 417--425, March
+  2010{\natexlab{b}}.
+\newblock ISSN 0301-0066.
+\newblock \doi{10.1068/p6574}.
+\newblock URL \url{https://doi.org/10.1068/p6574}.
+\newblock Publisher: SAGE Publications Ltd STM.
+
+\bibitem[Dematt{\`e} et~al.(2014)Dematt{\`e}, Pojer, Endrizzi, Corollaro,
+  Betta, Aprea, Charles, Biasioli, Zampini, and
+  Gasperi]{dematte_sound_apple_2014}
+M.~Luisa Dematt{\`e}, Nicola Pojer, Isabella Endrizzi, Maria~Laura Corollaro,
+  Emanuela Betta, Eugenio Aprea, Mathilde Charles, Franco Biasioli,
+  Massimiliano Zampini, and Flavia Gasperi.
+\newblock Effects of the sound of the bite on apple perceived crispness and
+  hardness.
+\newblock \emph{Food Quality and Preference}, 38:\penalty0 58--64, 2014.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:145796557}.
+
+\bibitem[Diwakar and Gupta(2024)]{diwakar_springer_2024}
+Mandar~Pramod Diwakar and Brijendra Gupta.
+\newblock Vggish deep learning model: Audio feature extraction and analysis.
+\newblock In Neha Sharma, Amol~C. Goje, Amlan Chakrabarti, and Alfred~M.
+  Bruckstein, editors, \emph{Data Management, Analytics and Innovation}, pages
+  59--70, Singapore, 2024. Springer Nature Singapore.
+\newblock ISBN 978-981-97-3245-6.
+
+\bibitem[Défossez et~al.(2022)Défossez, Copet, Synnaeve, and
+  Adi]{defossez_high_2022}
+Alexandre Défossez, Jade Copet, Gabriel Synnaeve, and Yossi Adi.
+\newblock High {Fidelity} {Neural} {Audio} {Compression}.
+\newblock \emph{arXiv}, October 2022.
+\newblock \doi{10.48550/arXiv.2210.13438}.
+\newblock URL \url{http://arxiv.org/abs/2210.13438}.
+
+\bibitem[Ekman(1992)]{ekman_cognition_1992}
+Paul Ekman.
+\newblock An argument for basic emotions.
+\newblock \emph{Cognition and Emotion}, 6\penalty0 (3-4):\penalty0 169--200,
+  1992.
+\newblock \doi{10.1080/02699939208411068}.
+\newblock URL \url{https://doi.org/10.1080/02699939208411068}.
+
+\bibitem[Fayyaz et~al.(2024)Fayyaz, Yin, Sun, and
+  Peng]{fayyaz_llm_human_alignment_2024}
+Mohsen Fayyaz, Fan Yin, Jiao Sun, and Nanyun Peng.
+\newblock Evaluating human alignment and model faithfulness of llm rationale.
+\newblock \emph{arXiv}, 2024.
+\newblock URL \url{https://arxiv.org/abs/2407.00219}.
+
+\bibitem[Forsgren and Martiros(2022)]{forsgren_riffusion_2022}
+Seth Forsgren and Hayk Martiros.
+\newblock {Riffusion - Stable diffusion for real-time music generation}, 2022.
+\newblock URL \url{https://riffusion.com/about}.
+
+\bibitem[Galmarini et~al.(2021)Galmarini, {Silva Paz}, {Enciso Choquehuanca},
+  Zamora, and Mesz]{galmarini_food_2021}
+M.V. Galmarini, R.J. {Silva Paz}, D.~{Enciso Choquehuanca}, M.C. Zamora, and
+  B.~Mesz.
+\newblock Impact of music on the dynamic perception of coffee and evoked
+  emotions evaluated by temporal dominance of sensations (tds) and emotions
+  (tde).
+\newblock \emph{Food Research International}, 150:\penalty0 110795, 2021.
+\newblock ISSN 0963-9969.
+\newblock \doi{https://doi.org/10.1016/j.foodres.2021.110795}.
+\newblock URL
+  \url{https://www.sciencedirect.com/science/article/pii/S0963996921006955}.
+
+\bibitem[Guedes et~al.(2023{\natexlab{a}})Guedes, Prada, Garrido, and
+  Lamy]{guedes_taste_2023}
+David Guedes, Marília Prada, Margarida~Vaz Garrido, and Elsa Lamy.
+\newblock The taste \& affect music database: {Subjective} rating norms for a
+  new set of musical stimuli.
+\newblock \emph{Behav Res}, 55\penalty0 (3):\penalty0 1121--1140, April
+  2023{\natexlab{a}}.
+\newblock ISSN 1554-3528.
+\newblock \doi{10.3758/s13428-022-01862-z}.
+\newblock URL \url{https://doi.org/10.3758/s13428-022-01862-z}.
+
+\bibitem[Guedes et~al.(2023{\natexlab{b}})Guedes, Vaz~Garrido, Lamy,
+  Pereira~Cavalheiro, and Prada]{guedes_crossmodal_2023}
+David Guedes, Margarida Vaz~Garrido, Elsa Lamy, Bernardo Pereira~Cavalheiro,
+  and Marília Prada.
+\newblock Crossmodal interactions between audition and taste: {A} systematic
+  review and narrative synthesis.
+\newblock \emph{Food Quality and Preference}, 107:\penalty0 104856, April
+  2023{\natexlab{b}}.
+\newblock ISSN 0950-3293.
+\newblock \doi{10.1016/j.foodqual.2023.104856}.
+\newblock URL
+  \url{https://www.sciencedirect.com/science/article/pii/S0950329323000502}.
+
+\bibitem[Gui et~al.(2024)Gui, Gamper, Braun, and
+  Emmanouilidou]{gui_icassp_2024}
+Azalea Gui, Hannes Gamper, Sebastian Braun, and Dimitra Emmanouilidou.
+\newblock Adapting frechet audio distance for generative music evaluation.
+\newblock In \emph{ICASSP 2024 - 2024 IEEE International Conference on
+  Acoustics, Speech and Signal Processing (ICASSP)}, pages 1331--1335, 2024.
+\newblock \doi{10.1109/ICASSP48485.2024.10446663}.
+
+\bibitem[Hauck et~al.(2022)Hauck, von Castell, and
+  Hecht]{hauck_multisensory_2022}
+Pia Hauck, Christoph von Castell, and Heiko Hecht.
+\newblock Crossmodal correspondence between music and ambient color is mediated
+  by emotion.
+\newblock \emph{Multisensory Research}, 35\penalty0 (5):\penalty0 407 -- 446,
+  2022.
+\newblock \doi{10.1163/22134808-bja10077}.
+\newblock URL
+  \url{https://brill.com/view/journals/msr/35/5/article-p407_3.xml}.
+
+\bibitem[Holt-Hansen(1968)]{holt-hansen_pms_1968}
+Kristian Holt-Hansen.
+\newblock Taste and pitch.
+\newblock \emph{Perceptual and Motor Skills}, 27\penalty0 (1):\penalty0 59--68,
+  1968.
+\newblock \doi{10.2466/pms.1968.27.1.59}.
+\newblock URL \url{https://doi.org/10.2466/pms.1968.27.1.59}.
+\newblock PMID: 5685718.
+
+\bibitem[Holt-Hansen(1976)]{holt-hansen_pms_1976}
+Kristian Holt-Hansen.
+\newblock Extraordinary experiences during cross-modal perception.
+\newblock \emph{Perceptual and Motor Skills}, 43\penalty0 (3\_suppl):\penalty0
+  1023--1027, 1976.
+\newblock \doi{10.2466/pms.1976.43.3f.1023}.
+\newblock URL \url{https://doi.org/10.2466/pms.1976.43.3f.1023}.
+\newblock PMID: 1012881.
+
+\bibitem[Huang et~al.(2023)Huang, Ren, Huang, Yang, Ye, Zhang, Liu, Yin, Ma,
+  and Zhao]{huang_make--audio_2023-1}
+Jia-Bin Huang, Yi~Ren, Rongjie Huang, Dongchao Yang, Zhenhui Ye, Chen Zhang,
+  Jinglin Liu, Xiang Yin, Zejun Ma, and Zhou Zhao.
+\newblock Make-an-audio 2: Temporal-enhanced text-to-audio generation.
+\newblock \emph{ArXiv}, abs/2305.18474, 2023.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:258968091}.
+
+\bibitem[Kawakami et~al.(2013)Kawakami, Furukawa, Katahira, and
+  Okanoya]{kawakami_frontiers_2013}
+Ai~Kawakami, Kiyoshi Furukawa, Kentaro Katahira, and Kazuo Okanoya.
+\newblock Sad music induces pleasant emotion.
+\newblock \emph{Frontiers in Psychology}, 4, 2013.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:18526582}.
+
+\bibitem[Kilgour et~al.(2019)Kilgour, Zuluaga, Roblek, and
+  Sharifi]{kilgour_interspeech_2019}
+Kevin Kilgour, Mauricio Zuluaga, Dominik Roblek, and Matthew Sharifi.
+\newblock Fréchet audio distance: A reference-free metric for evaluating music
+  enhancement algorithms.
+\newblock In \emph{Interspeech 2019}, pages 2350--2354, 2019.
+\newblock \doi{10.21437/Interspeech.2019-2219}.
+
+\bibitem[Kn{\"o}ferle et~al.(2015)Kn{\"o}ferle, Woods, Käppler, and
+  Spence]{knoferle_pm_2015}
+Klemens~M. Kn{\"o}ferle, Andy Woods, Florian Käppler, and Charles Spence.
+\newblock That sounds sweet: Using cross-modal correspondences to communicate
+  gustatory attributes.
+\newblock \emph{Psychology \& Marketing}, 32\penalty0 (1):\penalty0 107--120,
+  2015.
+\newblock \doi{https://doi.org/10.1002/mar.20766}.
+\newblock URL \url{https://onlinelibrary.wiley.com/doi/abs/10.1002/mar.20766}.
+
+\bibitem[Knöferle and Spence(2012)]{knoferle_crossmodal_2012}
+Klemens Knöferle and Charles Spence.
+\newblock Crossmodal correspondences between sounds and tastes.
+\newblock \emph{Psychon Bull Rev}, October 2012.
+\newblock ISSN 1531-5320.
+\newblock \doi{10.3758/s13423-012-0321-z}.
+\newblock URL \url{https://doi.org/10.3758/s13423-012-0321-z}.
+
+\bibitem[K{\"o}hler(1929)]{kohler_gestalt_1929}
+W.~K{\"o}hler.
+\newblock \emph{Gestalt Psychology}.
+\newblock H. Liveright, 1929.
+\newblock URL \url{https://books.google.it/books?id=Rm2mAAAAIAAJ}.
+
+\bibitem[Li et~al.(2022)Li, Li, Xiong, and Hoi]{li_blip_2022}
+Junnan Li, Dongxu Li, Caiming Xiong, and Steven Hoi.
+\newblock {BLIP}: Bootstrapping language-image pre-training for unified
+  vision-language understanding and generation.
+\newblock In Kamalika Chaudhuri, Stefanie Jegelka, Le~Song, Csaba Szepesvari,
+  Gang Niu, and Sivan Sabato, editors, \emph{Proceedings of the 39th
+  International Conference on Machine Learning}, volume 162 of
+  \emph{Proceedings of Machine Learning Research}, pages 12888--12900. PMLR,
+  17--23 Jul 2022.
+\newblock URL \url{https://proceedings.mlr.press/v162/li22n.html}.
+
+\bibitem[Mathiesen et~al.(2022)Mathiesen, Hopia, Ojansivu, Byrne, and
+  Wang]{mathiesen_jappet_2022}
+Signe~Lund Mathiesen, Anu Hopia, Pauliina Ojansivu, Derek~Victor Byrne, and
+  Qian~Janice Wang.
+\newblock The sound of silence: Presence and absence of sound affects meal
+  duration and hedonic eating experience.
+\newblock \emph{Appetite}, 174:\penalty0 106011, 2022.
+\newblock ISSN 0195-6663.
+\newblock \doi{https://doi.org/10.1016/j.appet.2022.106011}.
+\newblock URL
+  \url{https://www.sciencedirect.com/science/article/pii/S0195666322001027}.
+
+\bibitem[Mesz et~al.(2011)Mesz, Trevisan, and Sigman]{mesz_taste_2011}
+Bruno Mesz, Marcos~A Trevisan, and Mariano Sigman.
+\newblock The {Taste} of {Music}.
+\newblock \emph{Perception}, 40\penalty0 (2):\penalty0 209--219, February 2011.
+\newblock ISSN 0301-0066.
+\newblock \doi{10.1068/p6801}.
+\newblock URL \url{https://doi.org/10.1068/p6801}.
+\newblock Publisher: SAGE Publications Ltd STM.
+
+\bibitem[Mesz et~al.(2012)Mesz, Sigman, and Trevisan]{mesz_composition_2012}
+Bruno Mesz, Mariano Sigman, and Marcos Trevisan.
+\newblock A composition algorithm based on crossmodal taste-music
+  correspondences.
+\newblock \emph{Front. Hum. Neurosci.}, 6, April 2012.
+\newblock ISSN 1662-5161.
+\newblock \doi{10.3389/fnhum.2012.00071}.
+\newblock URL
+  \url{https://www.frontiersin.org/articles/10.3389/fnhum.2012.00071}.
+\newblock Publisher: Frontiers.
+
+\bibitem[Mesz et~al.(2023)Mesz, Tedesco, Reinoso-Carvalho, Ter~Horst, Molina,
+  Gunn, and K{\"u}ssner]{mesz_frontiers_2023}
+Bruno Mesz, Sebasti{\'a}n Tedesco, Felipe Reinoso-Carvalho, Enrique Ter~Horst,
+  German Molina, Laura~H. Gunn, and Mats~B. K{\"u}ssner.
+\newblock Marble melancholy: using crossmodal correspondences of shapes,
+  materials, and music to predict music-induced emotions.
+\newblock \emph{Frontiers in Psychology}, 14, 2023.
+\newblock \doi{10.3389/fpsyg.2023.1168258}.
+
+\bibitem[Mohn et~al.(2011)Mohn, Argstatter, and Wilker]{mohn_pom_2011}
+Christine Mohn, Heike Argstatter, and Friedrich-Wilhelm Wilker.
+\newblock Perception of six basic emotions in music.
+\newblock \emph{Psychology of Music}, 39\penalty0 (4):\penalty0 503--517, 2011.
+\newblock \doi{10.1177/0305735610378183}.
+\newblock URL \url{https://doi.org/10.1177/0305735610378183}.
+
+\bibitem[Murari et~al.(2020)Murari, Chmiel, Tiepolo, Zhang, Canazza, Rod{\`a},
+  and Schubert]{murari_maluma_ml_2020}
+Maddalena Murari, Anthony Chmiel, Enrico Tiepolo, J.~Diana Zhang, Sergio
+  Canazza, Antonio Rod{\`a}, and Emery Schubert.
+\newblock Key clarity is blue, relaxed, and maluma: Machine learning used to
+  discover cross-modal connections between sensory items and the music they
+  spontaneously evoke.
+\newblock In Hiroko Shoji, Shinichi Koyama, Takeo Kato, Keiichi Muramatsu,
+  Toshimasa Yamanaka, Pierre L{\'e}vy, Kuohsiang Chen, and Anitawati~Mohd
+  Lokman, editors, \emph{Proceedings of the 8th International Conference on
+  Kansei Engineering and Emotion Research}, pages 214--223, Singapore, 2020.
+  Springer Singapore.
+\newblock ISBN 978-981-15-7801-4.
+
+\bibitem[Poria et~al.(2017)Poria, Cambria, Bajpai, and
+  Hussain]{poria_review_2017}
+Soujanya Poria, Erik Cambria, Rajiv Bajpai, and Amir Hussain.
+\newblock A review of affective computing: {From} unimodal analysis to
+  multimodal fusion.
+\newblock \emph{Information Fusion}, 37:\penalty0 98--125, September 2017.
+\newblock ISSN 1566-2535.
+\newblock \doi{10.1016/j.inffus.2017.02.003}.
+\newblock URL
+  \url{https://www.sciencedirect.com/science/article/pii/S1566253517300738}.
+
+\bibitem[Qi et~al.(2020)Qi, Huang, Li, and Wan]{qi_perception_2020}
+Yuxuan Qi, Fuxing Huang, Zeyan Li, and Xiaoang Wan.
+\newblock Crossmodal correspondences in the sounds of chinese instruments.
+\newblock \emph{Perception}, 49\penalty0 (1):\penalty0 81--97, 2020.
+\newblock \doi{10.1177/0301006619888992}.
+\newblock URL \url{https://doi.org/10.1177/0301006619888992}.
+
+\bibitem[Radford et~al.(2021)Radford, Kim, Hallacy, Ramesh, Goh, Agarwal,
+  Sastry, Askell, Mishkin, Clark, Krueger, and
+  Sutskever]{radford_learning_2021}
+Alec Radford, Jong~Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh,
+  Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark,
+  Gretchen Krueger, and Ilya Sutskever.
+\newblock Learning transferable visual models from natural language
+  supervision.
+\newblock In \emph{International Conference on Machine Learning}, 2021.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:231591445}.
+
+\bibitem[Ramesh et~al.(2021)Ramesh, Pavlov, Goh, Gray, Voss, Radford, Chen, and
+  Sutskever]{ramesh_zero-shot_2021}
+Aditya Ramesh, Mikhail Pavlov, Gabriel Goh, Scott Gray, Chelsea Voss, Alec
+  Radford, Mark Chen, and Ilya Sutskever.
+\newblock Zero-shot text-to-image generation.
+\newblock In Marina Meila and Tong Zhang, editors, \emph{Proceedings of the
+  38th International Conference on Machine Learning}, volume 139 of
+  \emph{Proceedings of Machine Learning Research}, pages 8821--8831. PMLR,
+  18--24 Jul 2021.
+\newblock URL \url{https://proceedings.mlr.press/v139/ramesh21a.html}.
+
+\bibitem[Rentfrow et~al.(2011)Rentfrow, Goldberg, and
+  Levitin]{rentfrow_jpsp_2011}
+Peter~J. Rentfrow, Lewis~R. Goldberg, and Daniel~J. Levitin.
+\newblock The structure of musical preferences: a five-factor model.
+\newblock \emph{Journal of personality and social psychology}, 100 6:\penalty0
+  1139--57, 2011.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:15572282}.
+
+\bibitem[Rombach et~al.(2022)Rombach, Blattmann, Lorenz, Esser, and
+  Ommer]{rombach_diffusion_2022}
+Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, and Björn
+  Ommer.
+\newblock High-resolution image synthesis with latent diffusion models.
+\newblock \emph{arXiv}, 2022.
+\newblock URL \url{https://arxiv.org/abs/2112.10752}.
+
+\bibitem[Rudmin and Cappelli(1983)]{rudmin_pms_1983}
+Floyd Rudmin and Mark Cappelli.
+\newblock Tone-taste synesthesia: A replication.
+\newblock \emph{Perceptual and Motor Skills}, 56\penalty0 (1):\penalty0
+  118--118, 1983.
+\newblock \doi{10.2466/pms.1983.56.1.118}.
+\newblock URL \url{https://doi.org/10.2466/pms.1983.56.1.118}.
+
+\bibitem[Sachs et~al.(2015)Sachs, Damasio, and Habibi]{sachs_fhn_2015}
+Matthew~E. Sachs, Antonio~R. Damasio, and Assal Habibi.
+\newblock The pleasures of sad music: a systematic review.
+\newblock \emph{Frontiers in Human Neuroscience}, 9, 2015.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:15086208}.
+
+\bibitem[Scarratt et~al.(2023)Scarratt, Heggli, Vuust, and
+  Sadakata]{scarratt_nsr_2023}
+R.~J. Scarratt, O.~A. Heggli, P.~Vuust, and M.~Sadakata.
+\newblock Music that is used while studying and music that is used for sleep
+  share similar musical features, genres and subgroups.
+\newblock \emph{Scientific Reports}, 13\penalty0 (1):\penalty0 4735, 2023.
+\newblock \doi{10.1038/s41598-023-31692-8}.
+
+\bibitem[Singer et~al.(2022)Singer, Polyak, Hayes, Yin, An, Zhang, Hu, Yang,
+  Ashual, Gafni, Parikh, Gupta, and Taigman]{singer_make--video_2022}
+Uriel Singer, Adam Polyak, Thomas Hayes, Xi~Yin, Jie An, Songyang Zhang, Qiyuan
+  Hu, Harry Yang, Oron Ashual, Oran Gafni, Devi Parikh, Sonal Gupta, and Yaniv
+  Taigman.
+\newblock Make-{A}-{Video}: {Text}-to-{Video} {Generation} without
+  {Text}-{Video} {Data}.
+\newblock \emph{arXiv}, September 2022.
+\newblock \doi{10.48550/arXiv.2209.14792}.
+\newblock URL \url{http://arxiv.org/abs/2209.14792}.
+
+\bibitem[Spanio(2024)]{spanio_aixia_2024}
+Matteo Spanio.
+\newblock {Towards Emotionally Aware AI: Challenges and Opportunities in the
+  Evolution of Multimodal Generative Models}.
+\newblock In \emph{{Proceedings of the AIxIA Doctoral Consortium 2024}}, 2024.
+\newblock URL \url{https://ceur-ws.org/Vol-3914/short84.pdf}.
+
+\bibitem[Spence(2011)]{spence_crossmodal_2011}
+Charles Spence.
+\newblock Crossmodal correspondences: A tutorial review.
+\newblock \emph{Attention, Perception, \& Psychophysics}, 73:\penalty0
+  971--995, 2011.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:20532772}.
+
+\bibitem[Spence(2020{\natexlab{a}})]{spence_multisensory_2020}
+Charles Spence.
+\newblock Assessing the role of emotional mediation in explaining crossmodal
+  correspondences involving musical stimuli.
+\newblock \emph{Multisensory Research}, 33\penalty0 (1):\penalty0 1 -- 29,
+  2020{\natexlab{a}}.
+\newblock \doi{10.1163/22134808-20191469}.
+\newblock URL \url{https://brill.com/view/journals/msr/33/1/article-p1_1.xml}.
+
+\bibitem[Spence(2020{\natexlab{b}})]{spence_temperature-based_2020}
+Charles Spence.
+\newblock Temperature-{Based} {Crossmodal} {Correspondences}: {Causes} and
+  {Consequences}.
+\newblock \emph{Multisensory Research}, 33\penalty0 (6):\penalty0 645--682,
+  October 2020{\natexlab{b}}.
+\newblock ISSN 2213-4808, 2213-4794.
+\newblock \doi{10.1163/22134808-20191494}.
+\newblock URL
+  \url{https://brill.com/view/journals/msr/33/6/article-p645_4.xml}.
+\newblock Publisher: Brill.
+
+\bibitem[Spence(2021)]{spence_sonic_2021}
+Charles Spence.
+\newblock Sonic {Seasoning} and {Other} {Multisensory} {Influences} on the
+  {Coffee} {Drinking} {Experience}.
+\newblock \emph{Front. Comput. Sci.}, 3, April 2021.
+\newblock ISSN 2624-9898.
+\newblock \doi{10.3389/fcomp.2021.644054}.
+\newblock URL
+  \url{https://www.frontiersin.org/articles/10.3389/fcomp.2021.644054}.
+\newblock Publisher: Frontiers.
+
+\bibitem[Stoet(2017)]{stoet_psytoolkit_2017}
+Gijsbert Stoet.
+\newblock Psytoolkit: A novel web-based method for running online
+  questionnaires and reaction-time experiments.
+\newblock \emph{Teaching of Psychology}, 44\penalty0 (1):\penalty0 24--31,
+  2017.
+\newblock \doi{10.1177/0098628316677643}.
+\newblock URL \url{https://doi.org/10.1177/0098628316677643}.
+
+\bibitem[Taylor and Friedman(2014)]{taylor_psychology_2014}
+C.~L. Taylor and R.~Friedman.
+\newblock Differential influence of sadness and disgust on music preference.
+\newblock \emph{Psychology of Popular Media Culture}, 3:\penalty0 195--205,
+  2014.
+\newblock \doi{10.1037/ppm0000045}.
+
+\bibitem[Turato et~al.(2022)Turato, Rod{\`a}, Canazza, Chmiel, Murari,
+  Schubert, and Zhang]{turato_yellow_door_2023}
+A.~Turato, A.~Rod{\`a}, S.~Canazza, A.~Chmiel, M.~Murari, E.~Schubert, and J.D.
+  Zhang.
+\newblock Knocking on a yellow door: interactions among knocking sounds,
+  colours, and emotions.
+\newblock \emph{Proceedings of the 10th Convention of the European Acoustics
+  Association Forum Acusticum 2023}, 2022.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:267170468}.
+
+\bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, Parmar, Uszkoreit, Jones, Gomez,
+  Kaiser, and Polosukhin]{vaswani_attention_2017}
+Ashish Vaswani, Noam~M. Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones,
+  Aidan~N. Gomez, Lukasz Kaiser, and Illia Polosukhin.
+\newblock Attention is all you need.
+\newblock In \emph{Neural Information Processing Systems}, 2017.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:13756489}.
+
+\bibitem[Wang et~al.(2016)Wang, Wang, and Spence]{wang_turn_2016}
+Qian~Janice Wang, Sheila Wang, and Charles Spence.
+\newblock “{Turn} {Up} the {Taste}”: {Assessing} the {Role} of {Taste}
+  {Intensity} and {Emotion} in {Mediating} {Crossmodal} {Correspondences}
+  between {Basic} {Tastes} and {Pitch}.
+\newblock \emph{CHEMSE}, 41\penalty0 (4):\penalty0 345--356, May 2016.
+\newblock ISSN 0379-864X, 1464-3553.
+\newblock \doi{10.1093/chemse/bjw007}.
+\newblock URL
+  \url{https://academic.oup.com/chemse/article-lookup/doi/10.1093/chemse/bjw007}.
+
+\bibitem[Wang et~al.(2021)Wang, Keller, and Spence]{wang_multisensory_2021}
+Qian~Janice Wang, Steve Keller, and Charles Spence.
+\newblock Metacognition and crossmodal correspondences between auditory
+  attributes and saltiness in a large sample study.
+\newblock \emph{Multisensory research}, pages 1--21, 2021.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:236978243}.
+
+\bibitem[Watson and Gunther(2017)]{watson_multisensory_2017}
+Quentin~J. Watson and Karen~L. Gunther.
+\newblock Trombones elicit bitter more strongly than do clarinets: a partial
+  replication of three studies of crisinel and spence.
+\newblock \emph{Multisensory research}, 30 3-5:\penalty0 321--335, 2017.
+\newblock URL \url{https://api.semanticscholar.org/CorpusID:148616501}.
+
+\bibitem[{William Revelle}(2024)]{r_psych_cran}
+{William Revelle}.
+\newblock \emph{psych: Procedures for Psychological, Psychometric, and
+  Personality Research}.
+\newblock Northwestern University, Evanston, Illinois, 2024.
+\newblock URL \url{https://CRAN.R-project.org/package=psych}.
+\newblock R package version 2.4.12.
+
+\bibitem[Zampini and Spence(2004)]{zampini_sensory_studies_2004}
+Massimiliano Zampini and Charles Spence.
+\newblock The role of auditory cues in modulating the perceived crispness and
+  staleness of potato chips.
+\newblock \emph{Journal of Sensory Studies}, 19\penalty0 (5):\penalty0
+  347--363, 2004.
+\newblock \doi{https://doi.org/10.1111/j.1745-459x.2004.080403.x}.
+\newblock URL
+  \url{https://onlinelibrary.wiley.com/doi/abs/10.1111/j.1745-459x.2004.080403.x}.
+
+\bibitem[Zeghidour et~al.(2022)Zeghidour, Luebs, Omran, Skoglund, and
+  Tagliasacchi]{zeghidour_soundstream_2021}
+Neil Zeghidour, Alejandro Luebs, Ahmed Omran, Jan Skoglund, and Marco
+  Tagliasacchi.
+\newblock Soundstream: An end-to-end neural audio codec.
+\newblock \emph{IEEE/ACM Transactions on Audio, Speech, and Language
+  Processing}, 30:\penalty0 495--507, 2022.
+\newblock \doi{10.1109/TASLP.2021.3129994}.
+
+\bibitem[Zhao et~al.(2019)Zhao, Wang, Soleymani, Joshi, and
+  Ji]{zhao_affective_2019}
+Sicheng Zhao, Shangfei Wang, Mohammad Soleymani, Dhiraj Joshi, and Qiang Ji.
+\newblock Affective {Computing} for {Large}-scale {Heterogeneous} {Multimedia}
+  {Data}: {A} {Survey}.
+\newblock \emph{ACM Trans. Multimedia Comput. Commun. Appl.}, 15\penalty0
+  (3s):\penalty0 93:1--93:32, 2019.
+\newblock ISSN 1551-6857.
+\newblock \doi{10.1145/3363560}.
+\newblock URL \url{https://dl.acm.org/doi/10.1145/3363560}.
+
+\bibitem[Zhao et~al.(2020)Zhao, Li, Yao, Nie, Xu, Yang, and
+  Keutzer]{zhao_emotion-based_2020}
+Sicheng Zhao, Yaxian Li, Xingxu Yao, Weizhi Nie, Pengfei Xu, Jufeng Yang, and
+  Kurt Keutzer.
+\newblock Emotion-{Based} {End}-to-{End} {Matching} {Between} {Image} and
+  {Music} in {Valence}-{Arousal} {Space}.
+\newblock In \emph{Proceedings of the 28th {ACM} {International} {Conference}
+  on {Multimedia}}, {MM} '20, pages 2945--2954, New York, NY, USA, October
+  2020. Association for Computing Machinery.
+\newblock ISBN 978-1-4503-7988-5.
+\newblock \doi{10.1145/3394171.3413776}.
+\newblock URL \url{https://dl.acm.org/doi/10.1145/3394171.3413776}.
+
+\bibitem[Zhao et~al.(2023)Zhao, Song, Duah, Macbeth, Carter, Van, Bravo, Klenk,
+  Sick, and Filipowicz]{zhao_llm_narratives_2023}
+Zoie Zhao, Sophie Song, Bridget Duah, Jamie Macbeth, Scott Carter, Monica~P
+  Van, Nayeli~Suseth Bravo, Matthew Klenk, Kate Sick, and Alexandre L.~S.
+  Filipowicz.
+\newblock More human than human: Llm-generated narratives outperform human-llm
+  interleaved narratives.
+\newblock In \emph{Proceedings of the 15th Conference on Creativity and
+  Cognition}, C\&C '23, page 368–370, New York, NY, USA, 2023. Association
+  for Computing Machinery.
+\newblock ISBN 9798400701801.
+\newblock \doi{10.1145/3591196.3596612}.
+\newblock URL \url{https://doi.org/10.1145/3591196.3596612}.
+
+\end{thebibliography}

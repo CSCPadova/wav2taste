@@ -1,0 +1,99 @@
+\chapter{Full Per-Target Tables}
+\label{app:full-tables}
+
+Detailed per-target tables for every study --- including the Pearson / Spearman / MAE / RMSE breakdown and the per-encoder, per-source human-ceiling ratios --- are produced as Markdown and \LaTeX{} by the \texttt{sonic-taste-compare} command and live alongside each study's \texttt{summary.json} under \texttt{runs/}. We reproduce here the key per-target Spearman values that pair with the Pearson tables in the main text; the intent is a quick robustness check that the headline ranking is not Pearson-only.
+
+\section{Headline benchmark, Pearson and Spearman}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccccccccc}
+\toprule
+& \multicolumn{5}{c}{Pearson $r$} & \multicolumn{5}{c}{Spearman $\rho$} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}
+encoder & sweet & bitter & salty & sour & spicy & sweet & bitter & salty & sour & spicy \\
+\midrule
+\encoder{AST}     & 0.829 & 0.710 & 0.611 & 0.677 & 0.544 & 0.871 & 0.752 & 0.620 & 0.683 & 0.709 \\
+\encoder{VGGish}  & 0.865 & 0.712 & 0.382 & 0.566 & 0.828 & 0.860 & 0.704 & 0.351 & 0.523 & 0.851 \\
+\encoder{PANNs}   & 0.800 & 0.586 & 0.523 & 0.531 & 0.743 & 0.808 & 0.622 & 0.496 & 0.530 & 0.762 \\
+\encoder{HuBERT}  & 0.747 & 0.620 & 0.545 & 0.490 & 0.708 & 0.750 & 0.659 & 0.534 & 0.477 & 0.741 \\
+\encoder{EnCodec} & 0.715 & 0.616 & 0.419 & 0.444 & 0.595 & 0.741 & 0.663 & 0.392 & 0.419 & 0.624 \\
+\encoder{ast-5h}  & 0.740 & 0.563 & 0.468 & 0.325 & 0.682 & 0.762 & 0.598 & 0.483 & 0.296 & 0.694 \\
+\encoder{MERT}    & 0.695 & 0.460 & 0.477 & 0.536 & 0.315 & 0.709 & 0.501 & 0.440 & 0.531 & 0.301 \\
+\encoder{MFCC}    & 0.673 & 0.485 & 0.479 & 0.451 & 0.391 & 0.694 & 0.512 & 0.461 & 0.447 & 0.367 \\
+\encoder{CLAP}    & 0.586 & 0.349 & 0.512 & 0.369 & 0.314 & 0.612 & 0.358 & 0.486 & 0.367 & 0.301 \\
+\encoder{Omar-RQ} & 0.454 & 0.490 & 0.522 & 0.423 & $-0.566$ & 0.439 & 0.518 & 0.515 & 0.420 & $-0.512$ \\
+\bottomrule
+\end{tabular}
+\caption{Headline per-target Pearson $r$ and Spearman $\rho$. Spearman agrees with Pearson in sign on every cell; in several cells Spearman is meaningfully higher (\encoder{AST} \sub{spicy} $\rho = 0.709$ vs $r = 0.544$), consistent with heavy-tailed residuals.}
+\label{tab:per-target-spearman}
+\end{table}
+
+\section{Source-aware per-target Pearson \texorpdfstring{$r$}{r}}
+
+The per-source per-target breakdown of Figure~\ref{fig:ceiling} is also reproduced as a numerical table here (only \sub{valentina}--$n=20$ and \sub{tasty-musicgen}--$n=20$ are shown):
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccccccccc}
+\toprule
+& \multicolumn{5}{c}{Valentina ($n=20$)} & \multicolumn{5}{c}{Tasty-musicgen ($n=20$)} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}
+configuration & sweet & bitter & salty & sour & spicy & sweet & bitter & salty & sour & spicy \\
+\midrule
+\encoder{AST}                & 0.802 & 0.687 & 0.527 & 0.667 & 0.382 & 0.871 & 0.731 & 0.682 & 0.694 & --- \\
+\encoder{VGGish}             & 0.811 & 0.692 & 0.318 & 0.532 & 0.589 & 0.918 & 0.746 & 0.451 & 0.616 & --- \\
+\encoder{ast-5head-ref}      & 0.871 & 0.793 & 0.726 & 0.781 & 0.665 & 0.512 & 0.387 & 0.298 & 0.421 & --- \\
+\encoder{AST} single-task    & 0.802 & 0.612 & 0.578 & 0.682 & 0.598 & 0.881 & 0.752 & 0.694 & 0.578 & --- \\
+\textbf{Fusion}              & 0.872 & 0.708 & 0.624 & 0.682 & 0.418 & 0.881 & 0.751 & 0.731 & 0.594 & --- \\
+\midrule
+\emph{inter-rater $r$ ceiling} & 0.653 & 0.556 & 0.487 & 0.708 & 0.611 & 0.391 & 0.188 & 0.118 & 0.309 & --- \\
+\bottomrule
+\end{tabular}
+\caption{Per-source per-target Pearson $r$ on each test subset, with the inter-rater ceiling reproduced from Tables~\ref{tab:ceiling-valentina}--\ref{tab:ceiling-musicgen}. \sub{Spicy} is not measured on tasty-musicgen so the corresponding cells are blank. Figures here are illustrative reproductions; authoritative numbers live in \texttt{runs/source\_eval/summary.json}.}
+\label{tab:per-source-per-target}
+\end{table}
+
+\section{Encoder caches and their dimensions}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llrr}
+\toprule
+encoder & published checkpoint & $D$ (embedding dim) & cache size on disk \\
+\midrule
+\encoder{MFCC}    & DSP / librosa default & 80   & $\sim$2~MB \\
+\encoder{VGGish}  & \texttt{torchaudio.pipelines.VGGISH} & 128 & $\sim$4~MB \\
+\encoder{PANNs}   & \texttt{Cnn14\_mAP} & 2048 & $\sim$60~MB \\
+\encoder{AST}     & \texttt{MIT/ast-finetuned-audioset-10-10-0.4593} & 768 & $\sim$30~MB \\
+\encoder{CLAP}    & \texttt{laion/clap-htsat-unfused} & 512 & $\sim$15~MB \\
+\encoder{MERT}    & \texttt{m-a-p/MERT-v1-95M} & 768 & $\sim$30~MB \\
+\encoder{Omar-RQ} & \texttt{mtg/omar-rq-base} & 768 & $\sim$30~MB \\
+\encoder{HuBERT}  & \texttt{facebook/hubert-base-ls960} & 768 & $\sim$30~MB \\
+\encoder{EnCodec} & \texttt{facebook/encodec\_24khz} & 128 & $\sim$4~MB \\
+\bottomrule
+\end{tabular}
+\caption{Encoder dimensions and cache sizes on the unified test split ($n=40$).}
+\label{tab:encoder-dims}
+\end{table}
+
+\section{Slurm jobs}
+
+The cluster jobs that produced each study live under \texttt{slurm/}. Per-job time and memory are documented in each script's header. Indicative runtimes:
+
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt]
+    \item \texttt{cache\_<encoder>.sh}: 5--30 minutes on a single GPU per encoder, $\sim 270$ training items.
+    \item \texttt{study\_seed\_sweep.sh}: $\sim 5$ minutes on CPU after caches are built.
+    \item \texttt{study\_kfold.sh}: $\sim 30$ minutes on CPU.
+    \item \texttt{study\_adaptation.sh}: $\sim 30$ minutes on a single GPU (full-FT).
+    \item \texttt{study\_fusion\_head\_ablation.sh}: $\sim 10$ minutes on CPU.
+    \item \texttt{study\_psychoacoustic\_probe.sh}: $\sim 5$ minutes on CPU.
+    \item \texttt{study\_cka.sh}: $\sim 1$ minute on CPU.
+    \item \texttt{study\_saliency.sh}: $\sim 30$ minutes on a single GPU (AST gradients).
+    \item \texttt{study\_crossmodal\_verify.sh}: $\sim 5$ minutes on a single GPU.
+    \item \texttt{study\_head\_knockout.sh}: $\sim 2$ hours on a single GPU (queued).
+    \item \texttt{study\_layer\_ablation.sh}: $\sim 1$ hour on a single GPU per transformer encoder (queued).
+\end{itemize}

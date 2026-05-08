@@ -1,0 +1,277 @@
+\documentclass{article}
+\usepackage{smc2026}
+\usepackage[caption=false, font=footnotesize]{subfig}
+\usepackage{paralist}
+\usepackage[figure,table]{hypcap}
+\usepackage[english]{babel}
+\usepackage{amsmath}
+\usepackage{booktabs}
+
+\def\papertitle{Multimodal Dataset Normalization and Perceptual Validation for Music-Taste Correspondences}
+
+\author[1]{\mbox{\firstname{Matteo}\lastname{Spanio}\email{spanio@dei.unipd.it}\orcid{0000-0002-2436-7208}}}
+\author[1]{\mbox{\firstname{Valentina}\lastname{Frezzato}\email{valentina.frezzato.1@studenti.unipd.it}}}
+\author[1]{\mbox{\firstname{Antonio}\lastname{Rod\`{a}}\email{roda@dei.unipd.it}\orcid{0000-0001-9921-0590}}}
+
+\affil[1]{\institution{University of Padova}\city{Padova}\country{Italy}\affiliationtype{University}}
+
+\completesetup
+\title{\papertitle}
+
+\begin{document}
+	\capstartfalse
+	\maketitle
+	\capstarttrue
+
+\begin{abstract}
+	Collecting large, aligned cross-modal datasets for music--flavor research is difficult because perceptual experiments are costly and small by design. We address this bottleneck through two complementary experiments. The first tests whether audio--flavor correlations, feature-importance rankings, and latent-factor structure transfer from an experimental soundtracks collection (257~tracks with human annotations) to a large FMA-derived corpus ($\sim$49,300 segments with synthetic labels). The second validates computational flavor targets---derived from food chemistry via a reproducible pipeline---against human perception in an online listener study (49~participants, 20~tracks). Results from both experiments converge: the quantitative transfer analysis confirms that cross-modal structure is preserved across supervision regimes, and the perceptual evaluation shows significant alignment between computational targets and listener ratings (permutation $p<0.0001$, Mantel $r=0.45$, Procrustes $m^2=0.51$). Together, these findings support the conclusion that sonic seasoning effects are present in synthetic FMA annotations. We release datasets and companion code to support reproducible cross-modal AI research.
+\end{abstract}
+
+	\section{Introduction}\label{sec:introduction}
+	Sonic seasoning studies how sound modulates flavor perception, and cross-modal AI offers a route to model these effects at scale~\cite{spence2011crossmodal,rodriguez-sonic-seasoning-thesis}. The literature documents robust audio--taste correspondences for pitch, timbre, and related musical attributes~\cite{crisinel2009implicit,crisinel2010bitter,crisinel2010sweet,knoeferle2015sounds}, explained by statistical, semantic, and affective mechanisms~\cite{spence2011crossmodal,motoki2023reflections}. Controlled studies show measurable perceptual impact on crispness, hedonic judgments, and meal dynamics~\cite{dematte2014effects,mathiesen2022sound,galmarini2021impact}. Yet progress is constrained by a lack of large, aligned datasets: perceptual experiments use few controlled stimuli and participants, limiting deep-learning and large-sample analyses. Multimodal pipelines also suffer from inconsistent feature spaces, weak normalization across sources, and limited reproducibility.
+
+	We address these issues through two complementary experiments. The first analyzes whether audio--flavor relationships transfer from an experimental soundtracks collection with human annotations to a large FMA-derived corpus ($\sim49{,}300$ 30-second segments) with synthetic labels~\cite{fma_dataset,rodriguez-sonic-seasoning-thesis}. The second validates computational flavor targets---derived from food chemistry---against human perception in an online listener study. Our central claim is that both quantitative transfer analysis and perceptual evaluation converge to show that sonic seasoning effects are preserved in synthetic annotations.
+
+	Methodologically, the work contributes to reproducible multimodal science in three ways: (i) it tests consistency of audio--flavor structure across supervision regimes (human labels vs weak model labels); (ii) it provides an independent perceptual validation of computationally derived targets; and (iii) it links dataset-level statistics to perceptual-level outcomes, supporting stronger external validity claims than single-dataset analyses. These choices are especially relevant for sonic seasoning, where perceptual plausibility and interpretability often outweigh maximizing a single predictive metric, and where transferability across supervision regimes remains a practical bottleneck.
+
+	\textbf{Main contributions.}
+	\begin{inparaenum}[1)]
+		\item A quantitative analysis showing that audio--flavor correlations, feature rankings, and latent structure transfer from human-annotated to synthetically labeled data;
+		\item A perceptual evaluation framework that converts food chemistry into computational targets, matches them to music, and validates the correspondence with a listener study;
+		\item Evidence that both experiments converge, supporting the presence of sonic seasoning effects in synthetic FMA annotations;
+		\item Public release of datasets and companion code to support replication and reuse.
+	\end{inparaenum}
+
+	\textbf{Research questions.}
+	\begin{inparaenum}[1)]
+		\item \textbf{RQ1} (Experiment~1): Do audio--flavor relationships transfer from the experimental soundtracks collection to the FMA-extended corpus with synthetic annotations?
+		\item \textbf{RQ2} (Experiment~2): Do computational flavor targets, derived from food chemistry and matched to FMA tracks, align with human perceptual ratings?
+	\end{inparaenum}
+
+%	\begin{table}[t]
+%		\centering
+%		\begin{tabular}{p{0.34\columnwidth}p{0.58\columnwidth}}
+%			\toprule
+%			\textbf{Release item} & \textbf{Content} \\
+%			\midrule
+%			FoodDB + FART annotations & Compound-level taste predictions and food-level vectors for target construction \\
+%			FMA 30s chunk dataset & Chunk-level multimodal records with extracted audio features and flavor labels \\
+%			Experimental soundtracks collection & Human-annotated corpus (257 tracks) with extracted audio features \\
+%			Perceptual validation package & Target vectors, participant ratings, and analysis-ready files \\
+%			\bottomrule
+%		\end{tabular}
+%		\caption{Datasets released with this paper (high-level view; repository provides file-level details and licenses).}
+%		\label{tab:datarelease}
+%	\end{table}
+	
+
+\section{Related Work}\label{sec:related}
+\subsection{Cross-Modal and Neuroscientific Background}
+Prior work in multisensory perception shows systematic interactions between auditory cues and gustatory judgments, motivating computational sonic seasoning as a data-driven extension of cross-modal correspondences~\cite{spence2011crossmodal}.
+
+Classic and contemporary studies converge on robust non-arbitrary mappings between auditory and non-auditory features. Early cross-modal findings, including shape-sound correspondences, established that humans consistently align sensory dimensions across modalities~\cite{kohler1967gestalt}. Later work showed similar regularities for taste and sound, including pitch-taste and timbre-taste associations~\cite{crisinel2009implicit,crisinel2010bitter,crisinel2010sweet}.
+
+Two limitations recur: scale (controlled studies cover limited musical diversity) and representational compatibility (task-specific ratings are hard to propagate across datasets). Without explicit normalization, cross-study comparability remains weak, motivating our target-construction protocol and consistent target semantics.
+
+\subsection{Cross-Modal AI and Synthetic/Fused Datasets}
+Recent AI approaches combine neural models, metadata fusion, and synthetic or weakly supervised labels to scale cross-modal tasks. In music--flavor contexts, this enables larger datasets but introduces normalization and validation challenges that require explicit evaluation protocols~\cite{rodriguez-sonic-seasoning-thesis,spanio2025multimodal,fma_dataset}.
+
+The trend is consistent with broader multimodal AI: text-to-image and text-to-music systems demonstrate the utility of large heterogeneous corpora but also expose sensitivity to dataset construction choices~\cite{ramesh2021zero,agostinelli2023musiclm}. In affective and emotionally conditioned modeling, multimodal fusion improves robustness, yet depends heavily on aligned labels and modality-specific preprocessing~\cite{poria2017review,zhao2020emotion,spanio2024towards}.
+
+In music information retrieval, data-driven feature extraction and transformer-based audio models have improved representational power for downstream prediction tasks. However, cross-modal tasks remain constrained by supervision quality and target reliability. Prior work has shown feasibility for music-taste prediction~\cite{rodriguez-sonic-seasoning-thesis,murari2020key}, but reproducible protocols for normalization and cross-regime validation are still limited.
+
+A related challenge concerns synthetic and fused datasets. Weak labels can greatly increase scale but may introduce regime shifts; transfer analysis is therefore a primary evaluation objective. Synthetic multimodal datasets in vision--language (e.g., CLEVR, GQA, SMMQG) show how controlled generation can scale supervision and stress-test compositional reasoning~\cite{johnson2017clevr,hudson2019gqa,wu2024smmqg}.
+
+Overall, the literature suggests a gap between high-capacity model development and robust multimodal dataset methodology. This paper addresses that gap by centering normalization, transfer diagnostics, and perceptual validation in a single integrated workflow, rather than proposing a new model architecture.
+
+	\section{Methodology}\label{sec:methodology}
+	\subsection{Data Sources and Harmonization}
+	We jointly analyze: (i) an experimental soundtracks collection (257 tracks) with human flavor annotations aggregated from 22 published studies, (ii) an FMA-extended chunk-level dataset ($\sim49{,}300$ 30-second segments) with synthetic flavor annotations, and (iii) FoodDB-derived food chemistry resources~\cite{foodb} for target construction. All components are mapped to a common five-dimensional taste space (sweet, bitter, sour, salty, spicy).
+
+	The FMA flavor labels were generated by an Audio Spectrogram Transformer (AST)~\cite{gong21b_interspeech} fine-tuned on the experimental soundtracks collection, as described in ~\cite{rodriguez-sonic-seasoning-thesis}. The AST was trained on the 257-track corpus; the transfer analysis in Experiment~1 therefore tests whether audio-feature--flavor \emph{structure} (correlation profiles, importance rankings, latent factors) is preserved in model-generated labels, not whether the labels are independently derived. No FMA audio was used during AST training, and no human-annotated tracks appear in the FMA corpus, ruling out direct data leakage.
+
+	Both corpora share a common set of 92 audio features extracted with \texttt{librosa}~\cite{mcfee2015} from 11 feature families: zero crossing rate (ZCR), chroma (CQT, STFT, CENS), tonnetz, MFCCs (20 coefficients), RMS energy, spectral centroid, spectral bandwidth, spectral contrast (7 sub-bands), and spectral rolloff. For each time-varying feature, mean and standard deviation are computed over the analysis window (frame length 2048, hop length 512). The FMA corpus uses 6-bin chroma representations, yielding 46~base features $\times$ 2~statistics $=$ 92~signal features; the experimental collection uses 12-bin chroma, producing 148~features, of which the 92~shared features are used for all cross-corpus comparisons.
+
+	\subsection{Cross-Modal Transfer Analysis}
+	The first experiment tests whether audio--flavor relationships observed in the experimental soundtracks collection (257~tracks with human annotations) transfer to the FMA-extended corpus ($\sim49{,}300$ segments with synthetic labels). The analysis comprises three components:
+	\begin{inparaenum}[1)]
+		\item \textbf{Correlation transfer:} we compare Spearman correlation profiles between audio features and flavor dimensions across corpora, measuring sign agreement and rank preservation;
+		\item \textbf{Feature-importance transfer:} we compare bootstrap Random Forest importance rankings (30~iterations, 30~estimators, max depth~8; FMA subsampled to 5{,}000 for tractability) to assess whether the most explanatory audio families are consistent across supervision regimes;
+		\item \textbf{Latent-structure compatibility:} we use parallel analysis and canonical correlation analysis (CCA) to test whether shared latent factors linking audio and flavor are preserved despite differences in annotation source. CCA is fitted on the full data in each corpus; we note that the resulting canonical correlations may overestimate held-out performance, and report them as descriptive measures of multivariate coupling rather than predictive accuracy estimates.
+	\end{inparaenum}
+	As an additional probe, we test whether text-side metadata in the FMA corpus (genre, mood tags, free-text descriptions) shows systematic flavor associations, using Kruskal--Wallis with Dunn post-hoc (Bonferroni), mood-tag effect sizes, and TF-IDF clustering. If text-derived patterns align with audio-derived ones, confidence in the dataset representation increases.
+
+	\subsection{Perceptual Evaluation}\label{sec:exp2}
+	The second experiment validates whether computational flavor targets align with human gustatory perception. This requires three preparatory steps---constructing machine-readable flavor vectors from food chemistry, designing an experimental target set, and matching each target to a music stimulus---followed by an online listener study.
+
+	\subsubsection{From Food Compounds to Taste Vectors}
+	Because the perceptual study requires food-based stimuli with known flavor profiles, we derive computational flavor vectors from FoodDB~\cite{foodb}. Compound-level concentrations are transformed into taste probabilities via the neural FART classifier~\cite{Zimmermann2024fart}. Food-level vectors are then aggregated with logarithmic weighting (Weber--Fechner-inspired):
+	\begin{equation}
+	\begin{aligned}
+	W_f(t)= {} & \alpha\sum_i\ln(1+c_i)\,P(t\mid i) \\
+	& +\beta\sum_j\ln(1+n_j)\,\mathbb{1}[\tau_j=t],
+	\end{aligned}
+	\label{eq:aggregation}
+	\end{equation}
+	where $c_i$ is compound concentration (mg/100\,g), $P(t\mid i)$ is the FART-predicted taste probability, $n_j$ is the nutrient amount, and $\mathbb{1}[\tau_j=t]$ indicates whether nutrient~$j$ is associated with taste~$t$ (37~nutrient--taste mappings curated from the literature via an LLM). The weights $\alpha$ (compound contribution) and $\beta$ (nutrient contribution) were optimized by sweeping the ratio $\alpha/\beta$ over $[0, 3]$ in 16~steps, maximizing a composite objective (Calinski--Harabasz index of food-group clusters $+$ $\lambda \cdot$ mean per-taste spread, $\lambda=10$). The optimal ratio was $\alpha/\beta=0.4$ (i.e., $\alpha=0.4$, $\beta=1.0$); nutrient-only vectors ($\alpha=0$) scored substantially lower, confirming that compound-derived signals contribute meaningful structure beyond nutrients alone. The logarithmic weighting follows the Weber--Fechner law: perceived intensity scales approximately with the logarithm of stimulus concentration, a well-established principle in psychophysics. Umami is merged into salty to match the five-dimensional experimental design: the two dimensions are highly correlated in FoodDB vectors (Pearson $r>0.8$), and the perceptual experiment uses the five canonical Western basic-taste terms. Composite dishes are built by averaging ingredient vectors followed by renormalization.
+
+	\subsubsection{Target-Set Design and Music Matching}
+	We select 20~foods spanning different regions of flavor space (\figref{fig:target-radar}), balancing simple single-taste-dominant profiles and complex multi-taste dishes. For each food target vector, we compute Euclidean distance to all annotated FMA chunks and select the minimum-distance track as the stimulus.
+
+	\subsubsection{Listener Study}
+	49~participants (17~men and 32~women; mean age $=40.9$, $SD=19.2$, range 18--95, median 31) each rated 10~randomly assigned tracks out of 20 on five taste dimensions using a 7-point Likert intensity scale. The study was administered online via PsyToolkit~\cite{stoet2017psytoolkit}. Participants evaluated how strongly each track evoked each of the five basic tastes. Most participants used device speakers ($n=35$; headphones: $n=13$; other: $n=1$). Demographic screening included self-reported hearing impairments and taste/smell impairments; participants reporting impairments were not excluded but are flagged in the released data.
+
+	\subsubsection{Statistical Analysis}
+	Perceptual ratings are z-score normalized per dimension and aggregated into mean perceived vectors $\bar{\mathbf{p}}_i$ for each track~$i$. Alignment between computational targets and perception is assessed through:
+	\begin{inparaenum}[1)]
+		\item a permutation test (10K iterations) on mean Euclidean distance between target and perceived vectors, testing whether the observed distance is smaller than expected by chance;
+		\item the Mantel test on distance matrices between target and perceptual spaces;
+		\item Procrustes/PROTEST analysis for structural correspondence.
+	\end{inparaenum}
+
+\section{Experimental Setup}\label{sec:experiments}
+The two experiments share the five-dimensional taste space (sweet, bitter, sour, salty, spicy) and a common set of extracted audio features.
+
+\textbf{Experiment~1} operates on the experimental soundtracks collection (257~human-annotated tracks) and the FMA-extended corpus ($\sim49{,}300$ chunks from 5,878~tracks with synthetic labels). Statistical tests include Spearman transfer diagnostics, bootstrap feature-importance ranking, parallel analysis, canonical correlation, Kruskal--Wallis with Dunn post-hoc (Bonferroni) for genre/mood effects, and TF-IDF clustering for text-flavor associations.
+
+\textbf{Experiment~2} uses a food-level vector bank covering 992~foods across 24~groups ($\sim70{,}000$ FART-labeled compounds) to construct 20~target vectors. Before data collection, we ran a simulation-based power analysis for the mixed model $\text{perceived} \sim \text{target} + (1|\text{subject}) + (1|\text{track})$. Under the adopted assumptions, power reaches the 0.80 threshold at $N=30$; estimated power at the final sample size $N=49$ is $\approx0.95$, and variance-sensitivity analysis at fixed $N=50$ yields power in the range $0.89$--$1.00$ (median $0.96$).
+
+	\begin{figure*}[th!]
+		\centering
+		\includegraphics[width=0.95\textwidth]{figures/fig-correlation-transfer-output-2.png}
+		\caption{Experimental soundtracks collection vs FMA-extended correlation transfer across taste dimensions.}
+		\label{fig:corr-transfer}
+	\end{figure*}
+
+	\begin{figure*}[t]
+		\centering
+		\includegraphics[width=0.95\textwidth]{figures/fig-target-radar-output-1.png}
+		\caption{Final five-dimensional target vectors for the 20 experimental stimuli.}
+		\label{fig:target-radar}
+	\end{figure*}
+
+	\section{Results}\label{sec:results}
+	\subsection{Experiment~1: Cross-Modal Transfer}
+	\subsubsection{Audio--Flavor Transfer}
+	The transfer analysis indicates preserved cross-modal trends between corpora. Sign agreement across the top five pairwise feature--flavor associations is high (22/25), meaning that the direction of audio--flavor relationships is largely consistent regardless of whether annotations come from human raters or the AST-based pipeline. First canonical correlations are 0.962 (human-annotated corpus) and 0.910 (FMA). Because CCA was fitted on full data without cross-validation, these values likely overestimate held-out canonical correlations and should be interpreted as descriptive measures of in-sample multivariate coupling rather than predictive performance estimates. The key observation is the relative consistency of coupling strength across supervision regimes, not the absolute magnitudes.
+
+	\figref{fig:corr-transfer} visualizes this transfer by juxtaposing the feature--flavor correlation matrices of the two corpora. Each panel corresponds to one taste dimension and plots the Spearman correlation of every audio feature with that flavor in the human-annotated corpus (horizontal axis) against the same correlation in the FMA corpus (vertical axis). Points falling near the diagonal indicate features whose association with the flavor is preserved across supervision regimes; the overall positive trend visible in all five panels confirms that the direction and relative magnitude of audio--flavor relationships are largely maintained. Deviations from the diagonal highlight features whose correlations change under weak labeling, with sourness showing the widest scatter and sweetness the tightest alignment.
+
+	\tabref{tab:transfer-summary} reports per-flavor Spearman rank correlations for the two transfer diagnostics. The \emph{correlation-transfer} row measures how well the full profile of audio-feature correlations with a given flavor in the human-annotated corpus predicts the corresponding profile in FMA: values range from $\rho=0.377$ (sourness) to $\rho=0.719$ (sweetness), all highly significant. Sweetness exhibits the strongest transfer, consistent with the literature documenting particularly robust cross-modal associations for this dimension~\cite{crisinel2010sweet}. Sourness shows the weakest---but still significant---transfer, possibly reflecting greater annotation ambiguity for sour stimuli across supervision regimes. The \emph{feature-importance transfer} row compares bootstrap-based importance rankings: correlations are lower overall ($\rho=0.328$--$0.516$), which is expected since importance rankings amplify nonlinear and interaction effects that are more sensitive to corpus-specific variance. Bitterness shows the highest importance transfer ($\rho=0.516$), suggesting that the audio cues predicting bitterness (dominated by low-frequency spectral energy and MFCCs) are particularly stable across corpora. The most explanatory feature families are consistently spectral/MFCC-based in both corpora, with recurrent contributions from MFCCs, spectral contrast, and spectral rolloff.
+
+	\begin{table*}[t]
+		\centering
+		\begin{tabular}{lccccc}
+			\toprule
+			& \textbf{Sweet} & \textbf{Bitter} & \textbf{Salty} & \textbf{Sour} & \textbf{Spicy} \\
+			\midrule
+			Correlation transfer ($\rho$) & $0.719^{***}$ & $0.442^{***}$ & $0.501^{***}$ & $0.377^{***}$ & $0.475^{***}$ \\
+			Feature-importance transfer ($\rho$) & $0.328^{**}$ & $0.516^{***}$ & $0.448^{***}$ & $0.381^{***}$ & $0.362^{***}$ \\
+			\bottomrule
+			\multicolumn{6}{l}{\footnotesize $^{**}\,p\leq0.001$;\; $^{***}\,p<0.001$.}
+		\end{tabular}
+		\caption{Per-flavor Spearman rank correlations between the experimental soundtracks collection and the FMA-extended corpus. \emph{Correlation transfer}: rank correlation of feature--flavor correlation profiles. \emph{Feature-importance transfer}: rank correlation of bootstrap feature-importance vectors.}
+		\label{tab:transfer-summary}
+	\end{table*}
+
+	\subsubsection{Text--Flavor Associations}
+	Beyond audio features, genre/mood/text descriptors show significant associations with flavor dimensions, supporting a multimodal interpretation of flavor prediction cues. Kruskal--Wallis tests across 16 top-level genres are significant for all flavors: sweetness ($H=6508.623$, $p<0.001$), bitterness ($H=11172.012$, $p<0.001$), saltiness ($H=8963.864$, $p<0.001$), sourness ($H=8097.034$, $p<0.001$), and spiciness ($H=11450.347$, $p<0.001$).
+
+	Dunn post-hoc analyses (Bonferroni-adjusted) yield numerous significant pairwise genre contrasts: sweetness (104/120), bitterness (102/120), saltiness (102/120), sourness (106/120), and spiciness (88/120), all with minimum adjusted $p<0.001$. We note that with $\sim49{,}300$~samples, even small distributional differences reach significance; the large $H$-statistics should therefore be interpreted alongside per-pair effect sizes rather than taken at face value. Mood-tag analysis confirms additional structure: 42 moods with at least 100 occurrences show mostly small-to-medium yet systematic effect sizes (Cohen's $d$). On free-text captions/descriptions, TF-IDF plus K-means yields 8 clusters with weak separation (silhouette $=0.128$), indicating that text-flavor associations are diffuse rather than sharply clustered; cluster profiles are nevertheless coherent and broadly aligned with genre organization.
+
+	\begin{figure*}[t]
+		\centering
+		\includegraphics[width=0.95\textwidth]{figures/fig-genre-clustering-output-1.png}
+		\caption{Hierarchical clustering of top-level genres by mean flavor profile in the FMA-extended corpus.}
+		\label{fig:genre-clustering}
+	\end{figure*}
+
+	\figref{fig:genre-clustering} shows a hierarchical clustering of the 16 top-level FMA genres based on their mean five-dimensional flavor profiles. The dendrogram groups genres that share similar synthetic taste signatures: for instance, genres associated with higher sweetness and lower bitterness cluster together, while genres with stronger bitter and spicy associations form a separate branch. Adjacent clusters exhibit interpretable profile continuity rather than random groupings, reinforcing that metadata-driven patterns carry stable cross-modal information when preprocessing is consistent.
+
+	\subsection{Experiment~2: Perceptual Evaluation}
+	\subsubsection{Target Construction}
+	The taste-vector construction pipeline produces coherent target profiles across food groups and supports interpretable composition and blending steps for the 20~experimental stimuli. \figref{fig:target-radar} displays the resulting five-dimensional vectors as radar plots, one per food. Each axis represents a taste dimension (sweet, bitter, sour, salty, spicy) and the filled area shows the relative intensity of that dimension for the food. The selection balances single-taste-dominant foods (e.g., milk chocolate with a pronounced sweet peak, radicchio with a dominant bitter peak) and complex multi-taste profiles (e.g., Ramen combining salty and spicy, Salsa agropiccante spanning sour, salty, and spicy). This diversity ensures that the perceptual experiment probes a wide region of flavor space rather than a narrow cluster. The explicit merge from six dimensions to the final five-dimensional target space (including umami-to-salty handling) makes assumptions auditable rather than implicit.
+
+	\subsubsection{Music Matching Results}
+	For each target vector, we queried the FMA-extended corpus for the track with the minimum Euclidean distance to the target flavor profile. \tabref{tab:matching} reports the selected tracks and their compatibility scores. Compatibility is computed as $(1 - d/d_{\max})\times 100$, where $d$ is the Euclidean distance between the target and matched track vectors and $d_{\max}$ is the maximum possible distance in the normalized five-dimensional space~\cite{rodriguez-sonic-seasoning-thesis}. The mean compatibility across all 20~stimuli is $92.2\%$ (range: $86$--$99\%$), indicating that the FMA corpus contains tracks whose synthetic flavor annotations closely approximate a wide variety of food-derived targets. The highest compatibility is observed for Diavola pizza ($99\%$), a multi-taste stimulus with prominent salty and spicy components, and for Tiramis\`u and Curry chicken (both $98\%$), representing sweet-dominant and spicy-dominant profiles respectively. Even the lowest-scoring matches---Dark chocolate and fried seafood (both $86\%$)---remain well above $85\%$, confirming that the corpus offers adequate coverage of the five-dimensional taste space.
+
+	\begin{table}[t]
+		\centering
+		{\scriptsize
+		\begin{tabular}{lll}
+			\toprule
+			\textbf{Food target} & \textbf{Matched FMA track} & \textbf{Comp.} \\
+			\midrule
+			Diavola pizza & UltraCat -- Unexpected Little Happ. & 99\% \\
+			Tiramis\`u & Kai Engel -- February & 98\% \\
+			Curry chicken & Mini Roc -- Hello Hello Hello & 98\% \\
+			Arugula & EUS -- Manos Fr\'ias & 98\% \\
+			Hot \& sour sauce & minusbaby -- Kicking Make-Believe... & 97\% \\
+			Pudding & Podington Bear -- Budsbursting & 95\% \\
+			Pumpkin soup & johnny ripper -- Lille & 95\% \\
+			Tomato & Jared C.\ Balogh -- Foreseeing an End & 93\% \\
+			Green tea & Trans Atlantic Rage -- Lurking Soul... & 92\% \\
+			Cinnamon apple & Josh Woodward -- Stars Collide & 91\% \\
+			Milk chocolate & Jeremy Denk -- Ives Sonata No.\ 2 & 91\% \\
+			Carbonara & Latch Swing -- Sweet Georgia Brown & 90\% \\
+			Ramen & Lee Maddeford -- Biens souvent & 90\% \\
+			Berry cake & US Army -- Boismortier Concerto & 90\% \\
+			Grapefruit & Elisa Luu -- Flow Time & 90\% \\
+			Wasabi sauce & Telluric Currents -- II & 90\% \\
+			Radicchio & Ofir Klemperer -- Improvhalasam & 88\% \\
+			Orange juice & Jared C.\ Balogh -- Envisioning Spring & 87\% \\
+			Dark chocolate & Podington Bear -- Elipse & 86\% \\
+			Fried seafood & Podington Bear -- Superstandin & 86\% \\
+			\midrule
+			\multicolumn{2}{l}{\textit{Mean compatibility}} & 92.2\% \\
+			\bottomrule
+		\end{tabular}
+		}
+		\caption{FMA tracks matched to food target vectors by minimum Euclidean distance. Compatibility indicates the percentage similarity between the target flavor profile and the matched track's synthetic annotation. Tracks are sorted by decreasing compatibility.}
+		\label{tab:matching}
+	\end{table}
+
+	\subsubsection{Perceptual Alignment}
+	The permutation test on mean Euclidean distance between target and mean perceived vectors yields a highly significant result: mean observed distance $d=1.527$ versus mean permuted distance $d=2.364$, with effect size $z=6.018$ ($p<0.0001$). This confirms that the alignment between computational targets and human perception is systematically greater than expected by chance.
+
+	Complementary analyses confirm this structural correspondence: Mantel correlation $r=0.4519$ ($p=0.0001$) and Procrustes statistic $m^2=0.5113$ ($p=0.0001$), indicating that the relational geometry between tracks is partially preserved from target space to perceptual space.
+
+	At the individual-track level, stimuli with salient single-taste profiles (e.g., Tiramis\`u, pudding, milk chocolate) show the smallest target--percept distances, consistent with the literature reporting stronger cross-modal associations for dominant taste dimensions~\cite{crisinel2010sweet}. More complex multi-taste stimuli (e.g., wasabi sauce, fried seafood) show larger distances, reflecting the known difficulty of cross-modal matching for compound flavor profiles~\cite{crisinel2009implicit}.
+
+	\figref{fig:distance-matrix} displays the full $20\times20$ Euclidean distance matrix between mean perceptual vectors (rows) and target vectors (columns). Each cell encodes the distance between one perceived profile and one target profile; darker cells indicate smaller distances, i.e., stronger alignment. The diagonal cells---corresponding to matched track--food pairs---are the primary focus: a perfect model would produce the darkest cells exclusively along the diagonal. Several diagonal entries (e.g., Tiramis\`u, Diavola, Budino) are indeed among the lowest in their row, indicating accurate perceptual matching. Off-diagonal dark cells reveal systematic confusions that are largely intra-cluster: sweet foods are confused with other sweet foods, bitter with bitter, and salty/spicy stimuli overlap (e.g., Carbonara and Ramen map near Diavola Pizza and Curry Chicken, likely due to shared salty components). This pattern suggests that participants perceive the dominant taste dimension correctly but have difficulty discriminating foods within the same macro-cluster. Alternative retrieval criteria (e.g., cosine similarity or rank-based matching) could help resolve such within-cluster ambiguity in future work.
+
+	\begin{figure}[t]
+		\centering
+		\includegraphics[width=0.95\columnwidth]{figures/fig-heatmap-1.png}
+		\caption{Euclidean distance matrix between mean perceptual vectors (rows) and target vectors (columns). The diagonal corresponds to matched track pairs.}
+		\label{fig:distance-matrix}
+	\end{figure}
+
+\section{Discussion}\label{sec:discussion}
+The two experiments provide converging evidence that the sonic seasoning effect---systematic audio--flavor correspondences documented in controlled laboratory studies---is preserved in synthetic annotations of the FMA dataset.
+
+	Experiment~1 shows that the correlation structure, feature-importance rankings, and latent-factor coupling observed in the human-annotated corpus transfer significantly to the FMA-extended corpus with model-generated labels. A key finding is that spectral families (MFCCs, spectral contrast, spectral rolloff) dominate flavor prediction in both corpora. This is not surprising for FMA weak labels, since they are generated through an AST~\cite{gong21b_interspeech} pipeline that relies on spectrogram structure. The critical result is not the presence of spectral dependence itself, but its agreement with the experimental soundtracks collection: transfer and rank-preservation statistics support the quality of synthetic annotations and validate weak-label expansion as a practical strategy. We acknowledge that the spectral dominance could partly reflect the AST's inductive bias rather than fully independent convergence; an ablation restricting features to non-spectral families or using a feature-neutral encoder would help disentangle these factors. Text-side analyses reinforce the overall conclusion: genre effects, mood-dependent contrasts, and coherent lexical clusters indicate that flavor variance is carried across multiple modalities, not just audio.
+
+	Experiment~2 provides external validation from the perceptual side. The permutation test, Mantel correlation, and Procrustes analysis all confirm that tracks selected from the FMA corpus via computational flavor matching evoke gustatory perceptions that are systematically aligned with their food-derived targets. Stimuli with salient single-taste profiles show the strongest alignment, consistent with literature reporting more robust cross-modal associations for dominant taste dimensions. The residual mismatch for complex multi-taste stimuli points to optimization opportunities in retrieval distance design and target-vector construction, especially for near-neighbor foods within the same flavor macro-cluster.
+
+	Taken together, Experiment~1 establishes that the quantitative audio--flavor structure is transferable across supervision regimes, and Experiment~2 demonstrates that this structure is perceptually grounded. The combination supports the conclusion that synthetic FMA annotations encode genuine cross-modal relationships rather than dataset artifacts. Several extensions would strengthen the evidence: (i) cross-validated CCA and PLS baselines to obtain held-out canonical correlations and predictive $R^2$ values; (ii) bootstrap confidence intervals and permutation-based null distributions for sign-agreement and feature-rank correlations, providing formal uncertainty quantification; (iii) sub-sampling stability checks on the large corpus and bootstrap resampling of the small corpus to assess robustness; and (iv) alternative similarity metrics (cosine, Mahalanobis) for music--target matching, which may reduce the within-cluster confusions observed in the distance matrix.
+
+	The proposed workflow can be adapted to adjacent domains where perceptual labels are expensive and weak labels are abundant. Because the release package includes both large weakly labeled data and the human-annotated experimental collection, future work can benchmark robustness across supervision quality rather than reporting single-regime results.
+
+\section{Conclusions}\label{sec:conclusions}
+We presented two complementary experiments addressing whether sonic seasoning effects are preserved in synthetic annotations of a large music corpus. Experiment~1 demonstrates that audio--flavor correlations, feature-importance rankings, and latent-factor structure transfer significantly from the experimental soundtracks collection to the FMA-extended dataset with model-generated labels. Experiment~2 validates that tracks retrieved from this corpus via computational flavor matching evoke perceptual responses aligned with food-derived targets in a listener study. Together, these results support the viability of weak-label expansion for cross-modal music--flavor research and provide a reproducible evaluation protocol.
+
+	This study has several limitations. First, weak labels in the large corpus are model-derived and may encode systematic biases from upstream AST training; although we rule out direct data leakage, the AST's reliance on spectrogram structure means that feature-importance overlap could partly reflect the model's inductive bias. Second, genre and metadata analyses are partly constrained by annotation noise and class imbalance; the large sample size inflates omnibus test statistics, so per-pair effect sizes should guide interpretation. Third, stimulus selection was optimized to minimize distance to food targets based on synthetic labels, which may bias the perceptual test in favor of the hypothesis; adversarial or random selection strategies would provide a stronger baseline.
+
+	Despite these constraints, the workflow is designed for transparent iteration. By releasing intermediate artifacts (compound predictions, food-level vectors, processed FMA splits, target vectors, and perceptual ratings), we enable independent replication at each stage. The release includes all code, data, and configuration needed to reconstruct intermediate artifacts---including the exact FMA chunk splits and feature extraction pipeline---and to reproduce all figures and tables. The same protocol can be adapted to other cross-modal tasks where one modality is scarce in high-quality labels while another is abundant but noisier.
+
+	\textbf{Data availability.} Companion code and data analysis scripts are available at \url{https://github.com/CSCPadova/music-flavor-analysis}. The dataset is available on Zenodo at \url{https://doi.org/10.5281/zenodo.19259231}. Released resources include FoodDB compounds with FART annotations, FMA chunk-level multimodal features, the experimental soundtracks collection, target vectors, and perceptual ratings (subject to final licensing and ethics checks before camera-ready).
+
+	\begin{acknowledgments}
+	This work was funded by the European Union - NextGenerationEU, under the National Recovery and Resilience Plan (PNRR).
+	\end{acknowledgments}
+
+	\bibliography{smc2026bib}
+
+\end{document}
+to

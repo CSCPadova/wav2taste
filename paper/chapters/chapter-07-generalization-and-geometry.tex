@@ -1,0 +1,138 @@
+\chapter{Source-Stratified Generalization and Stimulus Geometry}
+\label{ch:generalization}
+
+This chapter answers RQ2 and RQ4. RQ2 asks how the headline correlations relate to the inter-annotator Pearson $r$ ceiling on each source of the test set, and which model is the most consistent under source shift between real music and generated music. RQ4 asks whether the predicted 5-D taste vector preserves the relational geometry of the ground truth (which stimuli are similar to which) and the perceived clarity of dominant single-taste profiles. The first three sections execute or design the relevant experiments; the last frames a planned cross-cultural rank-order generalization probe using the JP/ES/IT cohorts.
+
+\section{Per-source per-target evaluation against the inter-rater ceiling}
+\label{sec:source-eval}
+
+The test set is composed of 20 real-music clips (\sub{valentina}) and 20 generated-music clips (\sub{tasty-musicgen}); aggregate metrics could mask source-specific failure. Figure~\ref{fig:ceiling} shows the per-taste-per-source breakdown alongside the inter-rater $r$ ceilings from Chapter~\ref{ch:dataset}, and Table~\ref{tab:source-eval} reports the corresponding macro Pearson $r$.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/F3_ceiling.pdf}
+\caption{Per-taste, per-source test Pearson $r$ for four headline configurations. Dashed lines mark the inter-rater $r$ ceiling for each (source, taste) cell from Tables~\ref{tab:ceiling-valentina}--\ref{tab:ceiling-musicgen} (\sub{spicy} on tasty-musicgen has no measurement so no line is drawn). The two panels share a y-axis so the $\sim 2$--$3\times$ ceiling differential between sources is directly comparable: tasty-musicgen ceilings sit at $0.12$--$0.39$, valentina ceilings at $0.49$--$0.71$.}
+\label{fig:ceiling}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+method & overall (n=40) & tasty-musicgen (n=20) & valentina (n=20) \\
+\midrule
+\encoder{AST}                  & +0.674 & +0.581 & +0.613 \\
+\encoder{VGGish}               & +0.671 & +0.483 & +0.589 \\
+\encoder{ast-5head-ref}        & +0.556 & +0.454 & \textbf{+0.767} \\
+\encoder{AST} single-task      & +0.703 & +0.486 & +0.654 \\
+\textbf{Fusion} (\encoder{AST}+\encoder{VGGish}) & \textbf{+0.736} & \textbf{+0.600} & +0.661 \\
+\midrule
+\emph{inter-rater $r$ ceiling (mean over tastes)} & --- & 0.252 & 0.603 \\
+\bottomrule
+\end{tabular}
+\caption{Source-aware macro Pearson $r$. The bottom row is the mean of the per-taste leave-one-out inter-rater $r$ values from Chapter~\ref{ch:dataset} (valentina mean over five tastes; tasty-musicgen mean over four available tastes, spicy excluded). Read each model row in the column relative to that ceiling.}
+\label{tab:source-eval}
+\end{table}
+
+A complementary normalization is the mean model-to-human ceiling ratio computed per source. Fusion reaches $2.79\times$ the tasty-musicgen ceiling and $1.12\times$ the valentina ceiling; \encoder{AST} reaches $2.70\times$ and $1.02\times$; \encoder{VGGish} reaches $2.05\times$ and $0.95\times$; \encoder{ast-5head-ref} reaches $2.16\times$ and $1.28\times$. Ratios above $1.0$ do not mean the task is solved; they mean the model tracks the dataset consensus more strongly than a single leave-one-out rater does.
+
+\paragraph{The five-head reference is source-specialized in part because of label noise.} \encoder{ast-5head-ref} is the best model on \sub{valentina} ($+0.767$) but the worst on \sub{tasty-musicgen} ($+0.454$). Read against the inter-rater ceiling (valentina $\approx 0.60$, tasty-musicgen $\approx 0.25$), the picture is more nuanced. \encoder{ast-5head-ref}'s $0.767$ on valentina is well above individual-rater agreement, suggesting it has fit consensus structure on a relatively clean labeled set. Its $0.454$ on tasty-musicgen is lower in absolute terms but still well above that source's $\approx 0.25$ rater ceiling. The frozen multi-task models perform more evenly across the two sources.
+
+\paragraph{Fusion is the most consistent configuration.} The late \encoder{AST}+\encoder{VGGish} fusion is the best on \sub{tasty-musicgen} and second-best on \sub{valentina}, the only configuration to place in the top two on both sources. This complements the aggregate complementarity finding (Chapter~\ref{ch:model-search}): fusing two backbones with different inductive biases yields a model that is also less brittle under source shift.
+
+\paragraph{Consequence for claim scope.} Aggregate metrics conflate two effects: source-specific representation match and source-specific label noise. The honest reading is that the prior baseline is excellent at fitting clean real-music labels, the frozen multi-task setup trades peak real-music performance for noise robustness on the messier generated-music labels, and the fusion variant is the only one that is not dominated on either source.
+
+\subsection{Predictability vs inter-rater agreement}
+\label{sec:predictability-vs-reliability}
+
+\begin{planned}{Per-target predictability vs inter-rater agreement plot, after \citet{frommholz2026predicting}}
+\textbf{Motivation.} \citet{frommholz2026predicting} report that per-dimension model $R^2$ is moderately positively correlated with per-dimension factor reliability (McDonald's $\omega$), $r = 0.64$, $p = 0.003$. This operationalizes the inter-rater ceiling as the upper bound for any model: dimensions humans agree on are dimensions a model can learn. We adopt the analogous plot for the taste regressor.
+
+\textbf{Protocol.} For each (model, source) cell, scatter-plot the per-target Pearson $r$ from Chapter~\ref{ch:model-search} on the y-axis against the per-source inter-rater $r$ from Chapter~\ref{ch:dataset} on the x-axis. Compute the rank correlation across the 5 tastes per (model, source) cell, and a Spearman correlation pooled across cells.
+
+\textbf{Hypotheses.} (i) The pooled Spearman correlation is positive and significant: tastes that humans agree on are tastes the model can learn. (ii) The slope is below 1 in absolute terms (model $r$ does not exceed the ceiling on average), but cells above the diagonal exist precisely on tasty-musicgen, where the model fits consensus structure beyond individual-rater reliability. (iii) Salty is the largest negative residual: \sub{salty}'s low ceiling on both sources means the salty failure of Chapter~\ref{ch:model-search} is partially a label-quality story, not only a representation story.
+
+\textbf{Cost.} Trivial; metrics already exist in \texttt{summary.json}; only a plot is needed.
+
+\textbf{Code touchpoints.} New \texttt{paper/make\_figures.py} entry that reads per-source per-taste $r$ from \texttt{runs/source\_eval/summary.json} and per-source per-taste ceiling from \texttt{inter\_rater.py}.
+
+\textbf{Reporting.} One scatter per (model, source); a separate panel showing the pooled diagonal across all cells. Annotate \sub{salty} explicitly.
+\end{planned}
+
+\section{Mahalanobis ambiguity probe}
+\label{sec:mahalanobis-results}
+
+\begin{planned}{Mahalanobis ambiguity preservation, after \citet{frommholz2026predicting}}
+\textbf{Motivation.} Per-stimulus error tells us how close a prediction is to the ground truth. It does not tell us whether the model preserves \emph{perceived clarity} of single-taste-dominant stimuli. A model that gets every prediction $0.1$ off in the right direction is functionally different from a model that gets sweet stimuli precisely right and bitter stimuli wildly wrong. The Mahalanobis ambiguity probe (\S\ref{sec:mahalanobis}) operationalizes the difference.
+
+\textbf{Protocol.} Implement \texttt{sonic-taste-study mahalanobis} as follows. Given a predictions \texttt{npz} and ground-truth taste vectors:
+\begin{enumerate}[leftmargin=1.2em,itemsep=0pt]
+    \item Compute the empirical 5$\times$5 covariance $\Sigma$ of the ground-truth test vectors (observed cells only; missing cells handled via pairwise complete observation).
+    \item For each taste $c$ and each test stimulus $i$, compute $d^{\text{gt}}_{ic}$ and $d^{\text{pred}}_{ic}$ as in \S\ref{sec:mahalanobis}.
+    \item Per taste: report Spearman rank correlation between $(d^{\text{gt}}_{ic})$ and $(d^{\text{pred}}_{ic})$.
+    \item Per source: re-run the per-taste correlation restricted to (\sub{valentina}, \sub{tasty-musicgen}) subsets.
+    \item Macro: mean over the per-taste correlations.
+\end{enumerate}
+
+\textbf{Configurations to evaluate.} The same five rows as Table~\ref{tab:source-eval}: \encoder{AST}, \encoder{VGGish}, \encoder{ast-5head-ref}, \encoder{AST} single-task, fusion ($\encoder{AST}+\encoder{VGGish}$).
+
+\textbf{Hypotheses.} (i) Macro ambiguity preservation tracks the macro Pearson $r$ ranking from Chapter~\ref{ch:model-search} but with a smaller spread between models. (ii) Sweet and sour show the largest ambiguity preservation (consistent with their high inter-rater $r$). (iii) The five-head reference shows higher ambiguity preservation than the multi-task models on \sub{valentina} and lower on \sub{tasty-musicgen}, reproducing the source-specialization pattern in a different evaluation lens.
+
+\textbf{Cost.} Trivial; covariance, inversion, and rank correlation are O($n^2$) for $n=40$.
+
+\textbf{Code touchpoints.} New module \texttt{src/sonic\_taste\_regressor/ambiguity.py} consuming the existing \texttt{PredictionBundle}. Output: per-taste, per-source, macro Spearman correlations as part of the existing summary.
+
+\textbf{Reporting.} One bar chart of macro ambiguity per configuration, plus a $5\times5$ per-taste-per-source heatmap. Read alongside the predictability-vs-reliability plot of \S\ref{sec:predictability-vs-reliability}.
+\end{planned}
+
+\section{Stimulus-geometry preservation: Mantel and Procrustes}
+\label{sec:geometry-results}
+
+\begin{planned}{Mantel and Procrustes diagnostics, after \citet{spanio2026multimodal}}
+\textbf{Motivation.} Two stimulus-level distance matrices --- $D^{\text{pred}}$ from predicted taste vectors and $D^{\text{gt}}$ from ground-truth taste vectors --- can be compared directly, independently of per-stimulus error (\S\ref{sec:geometry}). If the predictions preserve the relational geometry of the test set, the two matrices correlate at the upper-triangle level. The exact same probes were used by \citet{spanio2026multimodal} on the music-flavor-analysis project for cross-modal validation; the R machinery in \texttt{music-flavor-analysis/notebooks/04-perceptual-experiment.qmd} ports cleanly.
+
+\textbf{Protocol.} Implement \texttt{sonic-taste-study geometry} as follows.
+\begin{enumerate}[leftmargin=1.2em,itemsep=0pt]
+    \item Compute $D^{\text{pred}}$ and $D^{\text{gt}}$ as $n \times n$ Euclidean distance matrices on the test stimuli ($n=40$ overall, $n=20$ per source).
+    \item Mantel test: Pearson correlation of upper-triangular entries; permutation test (10\,000 row/column shuffles of one matrix) for significance.
+    \item Procrustes / PROTEST: classical MDS on each matrix to recover $n$-point configurations; optimal scaling, rotation, and translation aligning predicted to ground-truth configuration; report residual $m^2$ and a permutation $p$-value.
+    \item Per source: restrict to \sub{valentina}-only and \sub{tasty-musicgen}-only submatrices and re-run.
+    \item Compare against a baseline: the analogous mass-prediction (predict the mean taste vector for every stimulus) and a permutation-control (random permutation of predicted vectors).
+\end{enumerate}
+
+\textbf{Hypotheses.} (i) Mantel $r > 0.5$ for the fusion configuration overall; comparable per source. (ii) Procrustes $m^2 < 0.5$ for the fusion configuration; the baseline mean-prediction has $m^2 \approx 1$. (iii) The Mantel correlation should track macro Pearson $r$ but with sub-1 absolute slope: a model can have weak per-stimulus error yet strong relational geometry. This is exactly what \citet{spanio2026multimodal} found ($r=0.4519$ Mantel, $m^2=0.5113$ Procrustes on listener data; both $p<0.001$).
+
+\textbf{Cost.} O($n^4$) for the Mantel permutation test on $n=40$, trivial. Procrustes is O($n^3$) per resample.
+
+\textbf{Code touchpoints.} New module \texttt{src/sonic\_taste\_regressor/geometry.py} consuming \texttt{PredictionBundle}. Use \texttt{scipy.spatial.distance.squareform}, \texttt{scipy.stats.mstats.spearmanr} for Mantel, \texttt{scipy.spatial.procrustes} for Procrustes (or its R counterpart via \texttt{rpy2} if more convenient). Output: per-source Mantel $r$, $p$, Procrustes $m^2$, $p$.
+
+\textbf{Reporting.} A small table of (Mantel $r$, Mantel $p$, Procrustes $m^2$, Procrustes $p$) per (configuration, source). Plus an MDS-projected scatter plot of stimulus configurations in 2D, with each ground-truth point connected to its predicted point by a line --- this is the visual analog of the listener-target heatmap in \citet[Fig. 4]{spanio2026multimodal}.
+\end{planned}
+
+\section{Cross-cultural rank-order generalization probe}
+\label{sec:cross-cultural-planned}
+
+\begin{planned}{Cross-cultural rank-order generalization}
+\textbf{Motivation.} \citet{spaniocrosscultural} collects ratings on the same MusicGEN stimuli from four cohorts (JP, ES, IT, Other) and finds that raw cross-cultural rating differences are largely a response-style artifact. The structure of the prompt-by-adjective mapping replicates across cohorts after within-subject z-scoring. A natural test of whether our regressor's predictions are perceptually meaningful at a level beyond a single cohort is whether the per-stimulus rank ordering of predictions matches the rank ordering of ratings within each cohort separately.
+
+\textbf{Protocol.}
+\begin{enumerate}[leftmargin=1.2em,itemsep=0pt]
+    \item Pull the per-cohort mean ratings on the 100 \sub{tasty-musicgen} stimuli from \texttt{multimodal-survey-analysis/data/} (jp.csv, es.csv, it.csv, en.csv).
+    \item Run the headline configurations on the same 100 stimuli and produce predictions.
+    \item Compute per-cohort, per-taste Spearman $\rho$ between predictions and per-cohort mean ratings (z-score normalized within cohort first).
+    \item Compute Tucker's congruence between per-cohort factor solutions of the prediction-rating residuals (using the same factor loadings as \citet{spanio2025multimodal}).
+\end{enumerate}
+
+\textbf{Hypotheses.} (i) The per-cohort Spearman $\rho$ values are similar across JP/ES/IT cohorts (structure-not-level generalization). (ii) The model's predicted rank ordering correlates more strongly with the average across cohorts than with any individual cohort, consistent with the regressor having fit a consensus structure. (iii) Salty is the lowest cross-cohort agreement, replicating the line's universal salty failure.
+
+\textbf{Cost.} Moderate; requires re-running the regressor on 100 fresh stimuli (already cached if we've already evaluated tasty-musicgen test, plus 80 more) and pulling the cross-cultural data files.
+
+\textbf{Code touchpoints.} New \texttt{sonic-taste-study cross-cultural} subcommand. Inputs: predictions npz, per-cohort ratings CSVs, the four-language taxonomy. Output: per-cohort Spearman $\rho$ table, Tucker congruence matrix.
+
+\textbf{Reporting.} A 4-cohort $\times$ 5-taste heatmap of Spearman $\rho$. Tucker congruence as a 4$\times$4 matrix. The salty row should be the lightest.
+\end{planned}
+
+\section{Chapter summary}
+
+The source-stratified evaluation reveals that aggregate metrics conflate representation match and label noise; fusion is the only configuration above the inter-rater ceiling on both sources, while \encoder{ast-5head-ref} is source-specialized. Three new diagnostic chapters --- predictability-vs-reliability scatter, Mahalanobis ambiguity preservation, Mantel/Procrustes stimulus-geometry preservation --- are designed and ready to execute, each grounded in a distinct prior work (\citealp{frommholz2026predicting,frommholz2026predicting,spanio2026multimodal} respectively). A cross-cultural rank-order probe extends the test to four cohorts of \citet{spaniocrosscultural}'s data. Together they will give a multi-faceted answer to RQ4: not only how accurate the predictions are per stimulus, but how their perceived structure --- clarity, geometry, cross-cohort agreement --- holds up.

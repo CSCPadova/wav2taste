@@ -1,0 +1,124 @@
+\chapter{Taste-Controlled Embedding Transformation}
+\label{ch:transformation}
+
+This chapter answers RQ5: can a frozen taste-prediction encoder be repurposed for \emph{controlled retrieval}, where given a seed track and a target taste profile, we retrieve a track similar to the seed but shifted along one taste axis? The answer is, on prior evidence from \citet{wilkins2026controllable}, yes; this report sets out the methodology, sampling protocol, loss design, and evaluation plan in full so the experiment can be executed with no further design questions. The chapter is fully \emph{planned}: methodology comes from the report's literature reading and the project's own backbone, but no executed results are reported here yet.
+
+\section{Motivation: sonic-seasoning recommendation}
+
+The sonic-seasoning literature \citep{spence2017gastrophysics,knoferle2012sounds,wang2017assessing} treats audio as a tool that modulates flavor perception in dining and product contexts. A practical primitive for a sonic-seasoning recommender is: \emph{given a seed track that the chef or designer has chosen, retrieve a similar track but with a stronger (or weaker) emphasis on a specific taste}. The chef might want ``the same playlist energy, but more sweet'' for a dessert course; the product designer might want ``the same brand identity, but with more bitterness'' for a dark-chocolate advertisement.
+
+Direct generation is one solution (Article 1, \citealp{spanio2025multimodal} fine-tunes MusicGEN for this) but is computationally expensive at retrieval time, requires re-running the generator for each query, and inherits the salty failure mode of the fine-tune. \emph{Embedding-space retrieval} is the alternative: given a frozen encoder and a corpus of pre-embedded tracks, transform the seed embedding under a small learned head, then return the corpus track whose embedding is the nearest neighbor of the transformed embedding. \citet{wilkins2026controllable} demonstrate this for mood (``similar but happier'') over MULE \citep{mccallum2022mule} embeddings on a 1.3\,M-track proprietary corpus and on MTG-Jamendo \citep{bogdanov2019mtg}; we adapt the same template for taste.
+
+\section{Setting and notation}
+
+Let $f_{\theta}$ be the frozen encoder and $h_{\phi}$ the taste regression head trained in Chapters~\ref{ch:methodology}--\ref{ch:model-search}. For any track $\mathbf{x}$, we have an embedding $f_{\theta}(\mathbf{x}) \in \mathbb{R}^{D}$ and a 5-D taste vector $h_{\phi}(f_{\theta}(\mathbf{x})) \in [0,1]^{5}$.
+
+Given a corpus $\mathcal{C} = \{(\mathbf{x}_i, \mathbf{t}_i)\}_{i=1}^{N}$ of pre-embedded tracks with their predicted taste vectors, and a seed $(\mathbf{x}_s, \mathbf{t}_s)$ together with a target taste profile $\mathbf{t}_t$, the retrieval task is to return $\arg\min_{i \in \mathcal{C}} \|\mathbf{x}_i - g(\mathbf{x}_s, \mathbf{t}_s, \mathbf{t}_t)\|$, where $g$ is a small learned head. The head is trained so that the nearest neighbor of $g(\mathbf{x}_s, \mathbf{t}_s, \mathbf{t}_t)$ is a track whose taste profile is close to $\mathbf{t}_t$ \emph{and} whose other musical attributes (genre, instrumentation, tempo) are close to those of $\mathbf{x}_s$.
+
+\section{Architecture}
+\label{sec:transformation-arch-detail}
+
+After \citet{wilkins2026controllable}, $g$ is a 3-MLP stack:
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt]
+    \item $p_s$: project the seed embedding $\mathbf{x}_s \in \mathbb{R}^{D}$ through one hidden layer (width $1024$, dropout $0.3$, ReLU) to a $512$-D vector.
+    \item $p_y$: project the taste shift $\mathbf{t}_t - \mathbf{t}_s \in [-1, 1]^{5}$ through one hidden layer (width $64$, dropout $0.4$, ReLU) to a $128$-D vector. The increased capacity prevents the seed embedding's dimensionality from dominating the guidance signal.
+    \item $p_f$: a single linear layer with dropout $0.3$ from the $640$-D concatenation $[p_s(\mathbf{x}_s); p_y(\mathbf{t}_t - \mathbf{t}_s)]$ back to the embedding dimension $D$.
+\end{itemize}
+Output: $\hat{\mathbf{x}}_t = p_f([\,p_s(\mathbf{x}_s);\, p_y(\mathbf{t}_t - \mathbf{t}_s)\,])$.
+
+\paragraph{Encoder choice.} The transformation head is encoder-agnostic. We will run it on three backbones identified in Chapter~\ref{ch:model-search}: \encoder{AST} (single best single backbone), $[\encoder{AST}\,;\,\encoder{VGGish}\,]$ concatenation (best combined embedding), and \encoder{MULE} (the \citealp{wilkins2026controllable} backbone, included for direct methodological comparability). Each requires a separately trained $g$.
+
+\section{Sampling mechanism for proxy targets}
+\label{sec:transformation-sampling-detail}
+
+Unlike tempo, taste cannot be directly modified in the input signal: there is no signal-processing operation that turns ``a track into the same track but sweeter''. Following \citet{wilkins2026controllable}, we generate proxy targets at training time.
+
+\paragraph{Bucketing.} We discretize the taste-profile space $[0, 1]^{5}$ into $K$ buckets. Two bucketing schemes will be tested:
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt]
+    \item \textbf{Per-axis bucketing.} For each axis, three bins $\{[0, 0.33], (0.33, 0.66], (0.66, 1.0]\}$. Total buckets $3^5 = 243$, but most are empty. Sparse but interpretable.
+    \item \textbf{Centroid bucketing.} K-means with $K = 32$ on the corpus's predicted taste vectors. Dense, less interpretable, more uniform.
+\end{itemize}
+
+\paragraph{Top-$K$ similarity within bucket.} For every track $i$ in the corpus and every taste bucket $b$, precompute the top-100 most similar tracks within $b$ by cosine similarity in the encoder's embedding space (excluding the seed's own bucket from this index unless the buckets match). Store as a $|\mathcal{C}| \times K \times 100$ index.
+
+\paragraph{Training-time sampling.} For each minibatch, draw a seed $(\mathbf{x}_s, \mathbf{t}_s)$, draw a target bucket $b_t$ uniformly at random, look up the top-100 most similar tracks of bucket $b_t$ to the seed, and draw a target $(\mathbf{x}_t, \mathbf{t}_t)$ uniformly from those 100. When $b_t$ is the same as the seed's bucket, set $\mathbf{x}_t = \mathbf{x}_s$ to force $g$ to learn an identity.
+
+\paragraph{Why top-100 rather than top-1.} Top-1 collapses to embedding hubs (the same few tracks become target for many seeds); top-100 spreads the supervision across a diverse set of plausible targets per (seed, bucket). The choice $K=100$ matches \citet{wilkins2026controllable}.
+
+\section{Loss design}
+\label{sec:transformation-loss-detail}
+
+Three complementary losses, each $\lambda = 1$ by default:
+
+\paragraph{Cosine alignment.}
+\[
+    \mathcal{L}_{\text{cosine}} = \frac{1}{B} \sum_{i=1}^{B} \big(1 - \cos(\hat{\mathbf{x}}_t^{(i)},\, \mathbf{x}_t^{(i)})\big).
+\]
+Pulls the predicted embedding toward the proxy target.
+
+\paragraph{Triplet (margin $\alpha = 0.3$).}
+\[
+    \mathcal{L}_{\text{triplet}} = \frac{1}{B} \sum_{i=1}^{B} \max\!\Big(0,\; \alpha + \cos(\hat{\mathbf{x}}_t^{(i)},\, \mathbf{x}_s^{(i)}) - \cos(\hat{\mathbf{x}}_t^{(i)},\, \mathbf{x}_t^{(i)})\Big).
+\]
+Pushes the predicted embedding \emph{away} from the seed and \emph{toward} the target. The only loss term that explicitly incentivizes movement, and the term that drives transformation rather than identity collapse \citep{wilkins2026controllable}.
+
+\paragraph{Cosine BCE (label-dependent regularizer, $\gamma = 3$).}
+\[
+    \mathcal{L}_{\text{cosBCE}} = \frac{1}{B} \sum_{i=1}^{B} \mathrm{BCE}\!\big(\sigma(\gamma \cos(\hat{\mathbf{x}}_t^{(i)},\, \mathbf{x}_t^{(i)})),\; t^{(i)}\big),
+\]
+where $t^{(i)} = 1$ when seed and target buckets match (force identity) and $t^{(i)} = 0.5$ otherwise (relax alignment to allow transformation). This is the term that distinguishes a degenerate identity from a genuine controlled transformation.
+
+\paragraph{Total.} $\mathcal{L} = \mathcal{L}_{\text{cosine}} + \mathcal{L}_{\text{triplet}} + \mathcal{L}_{\text{cosBCE}}$. Hyperparameters: AdamW lr $1\mathrm{e}{-5}$ on the proprietary-scale dataset, lr $5\mathrm{e}{-4}$ on the smaller Jamendo-scale variant per \citet{wilkins2026controllable}; we adopt these as starting points and tune on the validation split of the FMA-extended corpus.
+
+\paragraph{Loss-ablation protocol.} Critical for the report. We will run the same loss-ablation as \citet{wilkins2026controllable}: every loss alone, every pair, the full triple, eight cells per encoder. The expected pattern (their Fig. 2): each loss alone produces a degenerate solution (over-preserve OR over-transform), the three together produce the balance.
+
+\section{Datasets}
+\label{sec:transformation-data}
+
+\paragraph{Training corpus.} The FMA-extended corpus from \citet{spanio2026multimodal}, $\sim$49\,300 30-s segments with synthetic AST-generated taste labels. This is a natural fit because it is large enough to populate the bucket index well (per-axis bucketing yields $\sim 200$+ tracks per non-empty bucket), it shares the regressor's data preprocessing pipeline, and its synthetic labels have been perceptually validated.
+
+\paragraph{Bias caveat.} The synthetic labels share inductive bias with the AST encoder used to produce them \citep{spanio2026multimodal}. To mitigate this, we will additionally evaluate on the human-annotated \sub{valentina} subset and on a held-out partition of the experimental soundtracks corpus that was not used to fine-tune the labeling AST.
+
+\paragraph{Splits.} Disjoint at artist level (where artist metadata exists in FMA) and otherwise random 80/10/10. Stratified on the discretized taste bucket of the seed.
+
+\section{Baselines and metrics}
+\label{sec:transformation-baselines-metrics}
+
+\paragraph{Random.} For each query, return a random corpus track. Lower bound on Taste P@1 (proportional to bucket size) and on Genre P@1 (proportional to the genre-class cardinality of the corpus).
+
+\paragraph{Bucket centroid.} For a query (seed, target bucket), return the corpus track whose embedding is closest to the average embedding of all tracks in the target bucket. Trivially perfect on Taste P@1 (assuming the centroid-nearest neighbor is in the target bucket); should fail badly on Genre / Instrument preservation because the centroid loses seed-specific structure.
+
+\paragraph{Oracle Top-1.} Use the top-1 most similar track to the seed within the target bucket directly --- the head's training-time supervision target if top-1 sampling were used. Optimistic upper bound; trivially Taste P@1 = 1; Genre P@1 should exceed centroid baseline by a wide margin.
+
+\paragraph{Oracle Rand-100.} Sample uniformly from the top-100 similar tracks within the target bucket, matching the actual training-time sampling. This is the realistic upper bound.
+
+\paragraph{Our method.} The full triplet+cosine+cosBCE-trained head $g$.
+
+\paragraph{Metrics, all at the nearest neighbor of the transformed embedding.}
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt]
+    \item \textbf{Taste P@1.} Fraction of nearest neighbors whose 5-D taste vector is within $\epsilon$ of the target taste profile. We will sweep $\epsilon \in \{0.05, 0.10, 0.15, 0.20\}$ and report the curve.
+    \item \textbf{Per-axis Taste P@1.} Same but restricted to the axis that was shifted (e.g., for a ``more sweet'' query, the predicted sweet score should be within $\epsilon$ of the target sweet level).
+    \item \textbf{Genre P@1.} Fraction of nearest neighbors whose top-1 FMA genre matches the seed's top-1 FMA genre.
+    \item \textbf{Cycle consistency.} Apply $g$ five times in sequence with random new targets at each step; track Taste P@1 and Genre P@1 across hops. Hypothesis: Taste P@1 stays stable, Genre P@1 decays slowly but stays well above random.
+\end{itemize}
+
+\section{Expected outcomes and risks}
+\label{sec:transformation-outcomes}
+
+\paragraph{Expected outcomes.} On prior evidence from \citet{wilkins2026controllable}, the full-triple-loss head should reach Taste P@1 $\approx 0.7$--$0.9$ depending on $\epsilon$ and corpus size, with Genre P@1 well above the random baseline ($\approx 5\%$ on the FMA 16-genre taxonomy) but well below the Oracle ($\sim 50\%$). The salty axis should be the weakest --- consistent with the cross-line salty failure --- and bucket-mass effects should dominate \sub{spicy} (rare bucket combinations have few proxy targets).
+
+\paragraph{Risk: insufficient bucket density.} If the per-axis bucketing strategy yields too many empty buckets, the index degenerates. Mitigation: fall back to centroid bucketing with $K = 32$ as the default, and report both schemes.
+
+\paragraph{Risk: regressor inductive bias.} If the encoder--regressor pair has its own cross-axis biases (e.g., always associates sweet with low salty), the transformation head will inherit them and produce unintended secondary shifts (e.g., shifting a track sweeter also shifts it less salty). Mitigation: report \emph{all five} per-axis Taste P@1 values per query, not just the targeted axis. This exposes secondary shifts as off-diagonal mass on a $5 \times 5$ heatmap.
+
+\paragraph{Risk: salty failure leaks into transformation.} If salty cannot be reliably predicted at the regressor level (Chapter~\ref{ch:model-search}), salty bucketing is meaningless. Mitigation: report transformation P@1 separately for queries that target salty vs other axes; if salty's transformation P@1 is at random, that is itself a clean negative finding.
+
+\section{Connection to retrieval-by-taste-profile}
+
+The retrieval-by-taste-profile demonstration in Appendix~\ref{app:retrieval} is the \emph{static} version of the same task: we don't learn $g$, we just rank corpus tracks by Euclidean distance from the predicted taste vector to a fixed query profile. The current chapter generalizes that to a \emph{dynamic} version where the query is a per-seed shift rather than a global profile, and where the head $g$ has been trained to do the right thing in embedding space rather than just the prediction space.
+
+The static version is already useful as evidence that the predicted taste vectors carry semantic structure (Appendix~\ref{app:retrieval} reports Precision@5 of $1.0$ on \texttt{dessert} and \texttt{dark-chocolate} queries). The dynamic version is the primitive a real sonic-seasoning recommender would use.
+
+\section{Chapter summary}
+
+This chapter is fully planned but not yet executed. The architecture (3-MLP after \citealp{wilkins2026controllable}), the sampling protocol (top-100 within taste bucket), the loss (triplet + cosine + cosBCE), the datasets (FMA-extended for training, valentina for evaluation), the baselines (random, centroid, Oracle Top-1, Oracle Rand-100), and the metrics (Taste P@1, Genre P@1, cycle consistency) are all specified. Three risks are identified with explicit mitigations. The cost is moderate: roughly one week of compute on the cluster to train and evaluate $g$ across the three encoder backbones plus the loss ablation, given that the encoder caches and the FMA-extended corpus are already in place.

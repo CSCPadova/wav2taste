@@ -1,12 +1,93 @@
 % =====================================================================
-% References for "Learning Taste from Audio"
-% =====================================================================
-% Curated bibliography for the ICLR submission. Grouped by theme for
-% editor readability; ordered chronologically within each group.
+% References for the sonic taste regression report (ICLR target).
+% Grouped by theme for editor readability; ordered chronologically
+% within each group.
 % =====================================================================
 
 
-% --- Crossmodal psychophysics ----------------------------------------
+% --- The Padova research line (sonic taste / sonic seasoning) -------
+
+@article{spanio2025multimodal,
+  author    = {Spanio, Matteo and Zampini, Massimiliano and Rod{\`a}, Antonio and Pierucci, Franco},
+  title     = {A Multimodal Symphony: Integrating Taste and Sound through Generative {AI}},
+  journal   = {Frontiers in Computer Science},
+  volume    = {7},
+  pages     = {1575741},
+  year      = {2025},
+  doi       = {10.3389/fcomp.2025.1575741},
+}
+
+@inproceedings{spanio2026multimodal,
+  author    = {Spanio, Matteo and Frezzato, Valentina and Rod{\`a}, Antonio},
+  title     = {Multimodal Dataset Normalization and Perceptual Validation for Music--Taste Correspondences},
+  booktitle = {Proceedings of the Sound and Music Computing Conference (SMC)},
+  year      = {2026},
+}
+
+@unpublished{spaniocrosscultural,
+  author    = {Spanio, Matteo and Rod{\`a}, Antonio and Zampini, Massimiliano},
+  title     = {A Multimodal Symphony: Cross-Cultural Data Analysis of Taste--Sound Correspondences},
+  note      = {Manuscript in preparation. Companion code at \url{https://github.com/matteospanio/multimodal-survey-analysis}.},
+  year      = {2026},
+}
+
+@phdthesis{rodriguez2024sonic,
+  author    = {Rodriguez, Brayan},
+  title     = {Sonic Seasoning at Scale: Audio Spectrogram Transformers for Music--Taste Prediction},
+  school    = {University of Padova, Department of Information Engineering},
+  year      = {2024},
+}
+
+@misc{spanio2024towards,
+  author    = {Spanio, Matteo},
+  title     = {Towards Multimodal Generative {AI} for Sound and Taste},
+  howpublished = {Proceedings of AIxIA 2024 Discussion Papers},
+  year      = {2024},
+}
+
+
+% --- Cross-modal psychophysics --------------------------------------
+
+@book{kohler1929gestalt,
+  author    = {K{\"o}hler, Wolfgang},
+  title     = {Gestalt Psychology},
+  publisher = {Liveright},
+  year      = {1929},
+  address   = {New York},
+}
+
+@article{holt1968pms,
+  author    = {Holt-Hansen, Kristian},
+  title     = {Taste and Pitch},
+  journal   = {Perceptual and Motor Skills},
+  volume    = {27},
+  number    = {1},
+  pages     = {59--68},
+  year      = {1968},
+  doi       = {10.2466/pms.1968.27.1.59},
+}
+
+@article{holt1976pms,
+  author    = {Holt-Hansen, Kristian},
+  title     = {Extraordinary Experiences during Cross-Modal Perception},
+  journal   = {Perceptual and Motor Skills},
+  volume    = {43},
+  number    = {3},
+  pages     = {1023--1027},
+  year      = {1976},
+  doi       = {10.2466/pms.1976.43.3.1023},
+}
+
+@article{crisinel2009implicit,
+  author    = {Crisinel, Anne-Sylvie and Spence, Charles},
+  title     = {Implicit Association between Basic Tastes and Pitch},
+  journal   = {Neuroscience Letters},
+  volume    = {464},
+  number    = {1},
+  pages     = {39--42},
+  year      = {2009},
+  doi       = {10.1016/j.neulet.2009.08.016},
+}
 
 @article{crisinel2010crossmodal,
   author    = {Crisinel, Anne-Sylvie and Spence, Charles},
@@ -16,19 +97,29 @@
   number    = {3},
   pages     = {417--425},
   year      = {2010},
-  publisher = {SAGE Publications},
   doi       = {10.1068/p6574},
+}
+
+@article{crisinel2010sweet,
+  author    = {Crisinel, Anne-Sylvie and Spence, Charles},
+  title     = {As Bitter as a Trombone: Synesthetic Correspondences in Nonsynesthetes between Tastes/Flavors and the Timbre of Musical Instruments},
+  journal   = {Attention, Perception, \& Psychophysics},
+  volume    = {72},
+  number    = {7},
+  pages     = {1994--2002},
+  year      = {2010},
+  doi       = {10.3758/APP.72.7.1994},
 }
 
 @article{crisinel2011implicit,
   author    = {Crisinel, Anne-Sylvie and Spence, Charles},
-  title     = {Implicit Association between Basic Tastes and Pitch},
-  journal   = {Neuroscience Letters},
-  volume    = {464},
+  title     = {The Impact of Pleasantness Ratings on Crossmodal Associations between Food Samples and Musical Notes},
+  journal   = {Food Quality and Preference},
+  volume    = {24},
   number    = {1},
-  pages     = {39--42},
-  year      = {2010},
-  doi       = {10.1016/j.neulet.2009.08.016},
+  pages     = {136--140},
+  year      = {2012},
+  doi       = {10.1016/j.foodqual.2011.10.007},
 }
 
 @article{spence2011crossmodal,
@@ -53,6 +144,16 @@
   doi       = {10.1068/p6801},
 }
 
+@article{mesz2012composition,
+  author    = {Mesz, Bruno and Sigman, Mariano and Trevisan, Marcos A.},
+  title     = {A Composition Algorithm Based on Crossmodal Taste-Music Correspondences},
+  journal   = {Frontiers in Human Neuroscience},
+  volume    = {6},
+  pages     = {71},
+  year      = {2012},
+  doi       = {10.3389/fnhum.2012.00071},
+}
+
 @article{knoferle2012sounds,
   author    = {Kn{\"o}ferle, Klemens and Spence, Charles},
   title     = {Crossmodal Correspondences between Sounds and Tastes},
@@ -64,15 +165,69 @@
   doi       = {10.3758/s13423-012-0321-z},
 }
 
-@article{wang2017assessing,
-  author    = {Wang, Qian Janice and Wang, Sheila and Spence, Charles},
-  title     = {``Turn Up the Taste'': Assessing the Role of Taste Intensity and Emotion in Mediating Crossmodal Correspondences between Basic Tastes and Pitch},
+@article{knoferle2015pm,
+  author    = {Kn{\"o}ferle, Klemens M. and Woods, Andy and Kappler, Florian and Spence, Charles},
+  title     = {That Sounds Sweet: Using Crossmodal Correspondences to Communicate Gustatory Attributes},
+  journal   = {Psychology \& Marketing},
+  volume    = {32},
+  number    = {1},
+  pages     = {107--120},
+  year      = {2015},
+  doi       = {10.1002/mar.20766},
+}
+
+@article{wang2016multisensory,
+  author    = {Wang, Qian Janice and Spence, Charles},
+  title     = {`Turn Up the Taste': Assessing the Role of Taste Intensity and Emotion in Mediating Crossmodal Correspondences between Basic Tastes and Pitch},
   journal   = {Chemical Senses},
   volume    = {41},
   number    = {4},
   pages     = {345--356},
   year      = {2016},
   doi       = {10.1093/chemse/bjw007},
+}
+
+@article{wang2017assessing,
+  author    = {Wang, Qian Janice and Wang, Sheila and Spence, Charles},
+  title     = {Multisensory Flavor Perception: Assessing the Influence of Sound and Music},
+  journal   = {Trends in Food Science \& Technology},
+  volume    = {62},
+  pages     = {46--57},
+  year      = {2017},
+  doi       = {10.1016/j.tifs.2017.01.012},
+}
+
+@article{wang2021multisensory,
+  author    = {Wang, Qian Janice and Mesz, Bruno and Spence, Charles},
+  title     = {Multisensory Flavor Perception: Sound, Music, and Salty Tastes},
+  journal   = {Multisensory Research},
+  volume    = {34},
+  number    = {2},
+  pages     = {133--155},
+  year      = {2021},
+  doi       = {10.1163/22134808-bja10039},
+}
+
+@article{watson2017multisensory,
+  author    = {Watson, Quinn J. and Gunther, Klaus L.},
+  title     = {Sweet Sour Bitter and Salty Tastes Influence Music Listening Behavior},
+  journal   = {Multisensory Research},
+  volume    = {30},
+  number    = {7--8},
+  pages     = {617--628},
+  year      = {2017},
+  doi       = {10.1163/22134808-00002577},
+}
+
+@article{qi2020perception,
+  author    = {Qi, Yuna and Huang, Fang and Li, Zhongqi and Wan, Xiaoang},
+  title     = {Crossmodal Correspondences in the Sonification of Sweet and Bitter Taste},
+  journal   = {Multisensory Research},
+  volume    = {33},
+  number    = {4--5},
+  pages     = {373--391},
+  year      = {2020},
+  doi       = {10.1163/22134808-20191409},
 }
 
 @article{spence2019review,
@@ -86,8 +241,100 @@
   doi       = {10.1027/1618-3169/a000439},
 }
 
+@article{spence2020temperature,
+  author    = {Spence, Charles},
+  title     = {Temperature-Based Crossmodal Correspondences: Causes and Consequences},
+  journal   = {Multisensory Research},
+  volume    = {33},
+  number    = {6},
+  pages     = {645--682},
+  year      = {2020},
+  doi       = {10.1163/22134808-20191494},
+}
+
+@book{spence2017gastrophysics,
+  author    = {Spence, Charles},
+  title     = {Gastrophysics: The New Science of Eating},
+  publisher = {Viking},
+  year      = {2017},
+  address   = {London},
+}
+
+@article{dematte2014sound,
+  author    = {Dematt{\`e}, Maria Luisa and Pojer, Nicola and Endrizzi, Isabella and Corollaro, Maria Laura and Betta, Emanuela and Aprea, Eugenio and Charles, Mathilde and Biasioli, Franco and Zampini, Massimiliano and Gasperi, Flavia},
+  title     = {Effects of the Sound of the Bite on Apple Perceived Crispness and Hardness},
+  journal   = {Food Quality and Preference},
+  volume    = {38},
+  pages     = {58--64},
+  year      = {2014},
+  doi       = {10.1016/j.foodqual.2014.05.009},
+}
+
+@article{zampini2004sensory,
+  author    = {Zampini, Massimiliano and Spence, Charles},
+  title     = {The Role of Auditory Cues in Modulating the Perceived Crispness and Staleness of Potato Chips},
+  journal   = {Journal of Sensory Studies},
+  volume    = {19},
+  number    = {5},
+  pages     = {347--363},
+  year      = {2004},
+  doi       = {10.1111/j.1745-459x.2004.080403.x},
+}
+
+@article{mathiesen2022sound,
+  author    = {Mathiesen, Sara L. and Mielby, Line A. and Bystrup, Maria and Korsmeyer, Carolyn and Byrne, Derek V.},
+  title     = {Sound as a Flavor Enhancer: A Review on the Effects of Background Music and Sound on Eating and Drinking Behavior},
+  journal   = {Journal of Sensory Studies},
+  volume    = {37},
+  number    = {1},
+  pages     = {e12722},
+  year      = {2022},
+  doi       = {10.1111/joss.12722},
+}
+
+@article{galmarini2021impact,
+  author    = {Galmarini, Mara V. and Silva Paz, R. and Enriquez Fern{\'a}ndez, Eduardo and Zamora, Mar{\'\i}a Clara and Mesz, Bruno},
+  title     = {Impact of Music on the Dynamic Perception of Coffee and Evoked Emotions Evaluated by Temporal Dominance of Sensations and Emotions},
+  journal   = {Food Research International},
+  volume    = {150},
+  pages     = {110795},
+  year      = {2021},
+  doi       = {10.1016/j.foodres.2021.110795},
+}
+
+@article{hauck2022multisensory,
+  author    = {Hauck, Patricia and von Castell, Christoph and Hecht, Heiko},
+  title     = {Crossmodal Correspondence between Music and Ambient Color is Mediated by Emotion},
+  journal   = {Multisensory Research},
+  volume    = {35},
+  number    = {5},
+  pages     = {407--446},
+  year      = {2022},
+  doi       = {10.1163/22134808-bja10077},
+}
+
+@article{kawakami2013music,
+  author    = {Kawakami, Ai and Furukawa, Kiyoshi and Katahira, Kentaro and Okanoya, Kazuo},
+  title     = {Sad Music Induces Pleasant Emotion},
+  journal   = {Frontiers in Psychology},
+  volume    = {4},
+  pages     = {311},
+  year      = {2013},
+  doi       = {10.3389/fpsyg.2013.00311},
+}
+
+@article{sachs2015sad,
+  author    = {Sachs, Matthew E. and Damasio, Antonio and Habibi, Assal},
+  title     = {The Pleasures of Sad Music: A Systematic Review},
+  journal   = {Frontiers in Human Neuroscience},
+  volume    = {9},
+  pages     = {404},
+  year      = {2015},
+  doi       = {10.3389/fnhum.2015.00404},
+}
+
 @article{guedes2023taste,
-  author    = {Guedes, David and Prada, Marília and Garrido, Margarida V. and Lamy, Erika},
+  author    = {Guedes, David and Prada, Mar{\'\i}lia and Garrido, Margarida V. and Lamy, Erika},
   title     = {The Taste \& Affect Music Database: Subjective Rating Norms for a New Set of Musical Stimuli},
   journal   = {Behavior Research Methods},
   volume    = {55},
@@ -139,7 +386,7 @@
 
 @inproceedings{wu2023clap,
   author    = {Wu, Yusong and Chen, Ke and Zhang, Tianyu and Hui, Yuchen and Berg-Kirkpatrick, Taylor and Dubnov, Shlomo},
-  title     = {Large-Scale Contrastive Language-Audio Pretraining with Feature Fusion and Keyword-to-Caption Augmentation},
+  title     = {Large-Scale Contrastive Language--Audio Pretraining with Feature Fusion and Keyword-to-Caption Augmentation},
   booktitle = {Proceedings of the IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
   year      = {2023},
   doi       = {10.1109/ICASSP49357.2023.10095969},
@@ -161,6 +408,13 @@
   url       = {https://openreview.net/forum?id=ivCd8z8zR2},
 }
 
+@article{defossez2022high,
+  author    = {D{\'e}fossez, Alexandre and Copet, Jade and Synnaeve, Gabriel and Adi, Yossi},
+  title     = {High-Fidelity Neural Audio Compression},
+  journal   = {arXiv preprint arXiv:2210.13438},
+  year      = {2022},
+}
+
 @inproceedings{li2024mert,
   author    = {Li, Yizhi and Yuan, Ruibin and Zhang, Ge and Ma, Yinghao and Chen, Xingran and Yin, Hanzhi and Lin, Chenghao and Ragni, Anton and Benetos, Emmanouil and Gyenge, Norbert and Dannenberg, Roger B.\ and Liu, Ruibo and Chen, Wenhu and Xia, Gus and Shi, Yemin and Huang, Wenhao and Wang, Zili and Guo, Yike and Fu, Jie},
   title     = {{MERT}: Acoustic Music Understanding Model with Large-Scale Self-Supervised Training},
@@ -177,8 +431,210 @@
   note      = {Repository / model card},
 }
 
+@inproceedings{mccallum2022mule,
+  author    = {McCallum, Matthew C. and Korzeniowski, Filip and Oramas, Sergio and Gouyon, Fabien and Ehmann, Andreas F.},
+  title     = {Supervised and Unsupervised Learning of Audio Representations for Music Understanding},
+  booktitle = {Proceedings of the International Society for Music Information Retrieval Conference (ISMIR)},
+  year      = {2022},
+}
 
-% --- Methods and interpretability ------------------------------------
+@inproceedings{copet2024simple,
+  author    = {Copet, Jade and Kreuk, Felix and Gat, Itai and Remez, Tal and Kant, David and Synnaeve, Gabriel and Adi, Yossi and D{\'e}fossez, Alexandre},
+  title     = {Simple and Controllable Music Generation},
+  booktitle = {Proceedings of NeurIPS 2023 / 2024},
+  year      = {2024},
+}
+
+@inproceedings{agostinelli2023musiclm,
+  author    = {Agostinelli, Andrea and Denk, Timo I. and Borsos, Zal{\'a}n and Engel, Jesse and Verzetti, Mauro and Caillon, Antoine and Huang, Qingqing and Jansen, Aren and Roberts, Adam and Tagliasacchi, Marco and Sharifi, Matt and Zeghidour, Neil and Frank, Christian},
+  title     = {{MusicLM}: Generating Music From Text},
+  booktitle = {arXiv preprint arXiv:2301.11325},
+  year      = {2023},
+}
+
+@inproceedings{bogdanov2019mtg,
+  author    = {Bogdanov, Dmitry and Won, Minz and Tovstogan, Philip and Porter, Alastair and Serra, Xavier},
+  title     = {The {MTG-Jamendo} Dataset for Automatic Music Tagging},
+  booktitle = {Machine Learning for Music Discovery Workshop, ICML 2019},
+  year      = {2019},
+}
+
+@inproceedings{defferrard2017fma,
+  author    = {Defferrard, Micha{\"e}l and Benzi, Kirell and Vandergheynst, Pierre and Bresson, Xavier},
+  title     = {{FMA}: A Dataset for Music Analysis},
+  booktitle = {Proceedings of the International Society for Music Information Retrieval Conference (ISMIR)},
+  year      = {2017},
+}
+
+
+% --- Controllable retrieval & embedding transformation -------------
+
+@inproceedings{wilkins2026controllable,
+  author    = {Wilkins, Julia and Kim, Jaehun and Davies, Matthew E. P. and Bello, Juan Pablo and McCallum, Matthew C.},
+  title     = {Controllable Embedding Transformation for Mood-Guided Music Retrieval},
+  booktitle = {Proceedings of the IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  year      = {2026},
+}
+
+@inproceedings{mccallum2024similar,
+  author    = {McCallum, Matthew C. and Wilkins, Julia and Davies, Matthew E. P. and Kim, Jaehun},
+  title     = {Similar but Faster: Manipulation of Tempo in Music Audio Embeddings for Tempo Prediction and Search},
+  booktitle = {Proceedings of the International Society for Music Information Retrieval Conference (ISMIR)},
+  year      = {2024},
+}
+
+@inproceedings{lee2020disentangled,
+  author    = {Lee, Jongpil and Bryan, Nicholas J. and Salamon, Justin and Jin, Zeyu and Nam, Juhan},
+  title     = {Disentangled Multidimensional Metric Learning for Music Similarity},
+  booktitle = {Proceedings of the IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  year      = {2020},
+}
+
+@inproceedings{guinot2024leaveoneequivariant,
+  author    = {Guinot, Julien and Quinton, Elio and Fazekas, Gy{\"o}rgy},
+  title     = {Leave-One-Equivariant: Alleviating Invariance-Related Information Loss in Contrastive Music Representations},
+  booktitle = {arXiv preprint arXiv:2412.18955},
+  year      = {2024},
+}
+
+@inproceedings{wilkins2025balancing,
+  author    = {Wilkins, Julia and McCallum, Matthew C. and Davies, Matthew E. P. and Kim, Jaehun and Bello, Juan Pablo},
+  title     = {Balancing Disentanglement and Reconstruction in Audio Embeddings},
+  booktitle = {Proceedings of the IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  year      = {2025},
+}
+
+@inproceedings{tanaka2025unsupervised,
+  author    = {Tanaka, Tomoya and Kim, Jaehun and Wilkins, Julia and McCallum, Matthew C.},
+  title     = {Unsupervised Disentanglement of Music Audio Representations},
+  booktitle = {Proceedings of the International Society for Music Information Retrieval Conference (ISMIR)},
+  year      = {2025},
+}
+
+@inproceedings{chu2025text2fx,
+  author    = {Chu, Yi-Te and Pons, Jordi and Liu, Bochen and Engel, Jesse},
+  title     = {{Text2FX}: Audio Effects via Audio--Text Embeddings},
+  booktitle = {Proceedings of the IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  year      = {2025},
+}
+
+@inproceedings{guinot2025gdretriever,
+  author    = {Guinot, Julien and Quinton, Elio and Fazekas, Gy{\"o}rgy},
+  title     = {{GD}-Retriever: Controllable Generative Text--Music Retrieval with Diffusion},
+  booktitle = {Proceedings of the International Society for Music Information Retrieval Conference (ISMIR)},
+  year      = {2025},
+}
+
+
+% --- Subjective audio prediction & evaluation ----------------------
+
+@article{frommholz2026predicting,
+  author    = {Frommholz, Annika and Lepa, Steffen and Virkus, Tom and Weinzierl, Stefan and Helberger, Johannes},
+  title     = {Predicting Perceived Semantic Expression of Functional Sounds Using Unsupervised Feature Extraction and Ensemble Learning},
+  journal   = {Transactions of the International Society for Music Information Retrieval (TISMIR)},
+  volume    = {9},
+  number    = {1},
+  pages     = {50--65},
+  year      = {2026},
+  doi       = {10.5334/tismir.290},
+}
+
+@article{lepa2020computational,
+  author    = {Lepa, Steffen and Herzog, Martin and Steffens, Jochen and Sch{\"o}nrock, Andreas and Egermann, Hauke},
+  title     = {A Computational Model for Predicting Perceived Musical Expression in Branding Scenarios},
+  journal   = {Journal of New Music Research},
+  volume    = {49},
+  number    = {4},
+  pages     = {387--402},
+  year      = {2020},
+  doi       = {10.1080/09298215.2020.1778041},
+}
+
+@article{kang2024music,
+  author    = {Kang, Jaeyong and Herremans, Dorien},
+  title     = {Are We There Yet? A Brief Survey of Music Emotion Prediction Datasets, Models and Outstanding Challenges},
+  journal   = {arXiv preprint arXiv:2406.08809},
+  year      = {2024},
+}
+
+@misc{peeters2008mirex,
+  author    = {Peeters, Geoffroy},
+  title     = {A Generic Training and Classification System for {MIREX08} Classification Tasks: Audio Music Mood, Audio Genre, Audio Artist and Audio Tag},
+  year      = {2008},
+  howpublished = {Submission to the {MIREX} 2008 Challenge},
+  note      = {\url{https://www.music-ir.org/mirex/abstracts/2008/Peeters_2008_ISMIR_MIREX.pdf}},
+}
+
+@misc{bian2018mirex,
+  author    = {Bian, Wenli},
+  title     = {Convolutional Neural Networks for Music Mood Classification Tasks},
+  year      = {2018},
+  howpublished = {Submission to the {MIREX} 2018 Challenge},
+  note      = {\url{https://www.music-ir.org/mirex/abstracts/2018/WB1.pdf}},
+}
+
+@misc{song2018rnn,
+  author    = {Song, Guangxiao and Ding, Shifei and Wang, Zhiyong},
+  title     = {Audio Classification Tasks Using Recurrent Neural Network},
+  year      = {2018},
+  howpublished = {Submission to the {MIREX} 2018 Challenge},
+  note      = {\url{https://www.music-ir.org/mirex/abstracts/2018/GS1.pdf}},
+}
+
+@inproceedings{flexer2014interrater,
+  author    = {Flexer, Arthur},
+  title     = {On Inter-Rater Agreement in Audio Music Similarity},
+  booktitle = {Proceedings of the International Society for Music Information Retrieval Conference (ISMIR)},
+  pages     = {245--250},
+  year      = {2014},
+}
+
+@article{flexer2021interrater,
+  author    = {Flexer, Arthur and Lallai, Tomi and Ra{\v{s}}l, Klemen},
+  title     = {On Evaluation of Inter- and Intra-Rater Agreement in Music Recommendation},
+  journal   = {Transactions of the International Society for Music Information Retrieval (TISMIR)},
+  volume    = {4},
+  number    = {1},
+  pages     = {182--194},
+  year      = {2021},
+  doi       = {10.5334/tismir.79},
+}
+
+@article{schedl2013neglected,
+  author    = {Schedl, Markus and Flexer, Arthur and Urbano, Juli{\'a}n},
+  title     = {The Neglected User in Music Information Retrieval Research},
+  journal   = {Journal of Intelligent Information Systems},
+  volume    = {41},
+  number    = {3},
+  pages     = {523--539},
+  year      = {2013},
+  doi       = {10.1007/s10844-013-0247-6},
+}
+
+@article{mauch2015evolution,
+  author    = {Mauch, Matthias and MacCallum, Robert M. and Levy, Mark and Leroi, Armand M.},
+  title     = {The Evolution of Popular Music: {USA} 1960--2010},
+  journal   = {Royal Society Open Science},
+  volume    = {2},
+  number    = {5},
+  pages     = {150081},
+  year      = {2015},
+  doi       = {10.1098/rsos.150081},
+}
+
+@article{peres2001procrustes,
+  author    = {Peres-Neto, Pedro R. and Jackson, Donald A.},
+  title     = {How well do multivariate data sets match? {T}he advantages of a Procrustean superimposition approach over the Mantel test},
+  journal   = {Oecologia},
+  volume    = {129},
+  number    = {2},
+  pages     = {169--178},
+  year      = {2001},
+  doi       = {10.1007/s004420100720},
+}
+
+
+% --- Methods, interpretability, and benchmarks --------------------
 
 @inproceedings{alain2017probes,
   author    = {Alain, Guillaume and Bengio, Yoshua},
@@ -256,12 +712,63 @@
   doi       = {10.18653/v1/2022.acl-short.1},
 }
 
-
-% --- Benchmarks ------------------------------------------------------
-
 @inproceedings{turian2022hear,
   author    = {Turian, Joseph and Shier, Jordie and Khan, Humair Raj and Raj, Bhiksha and Schuller, Bj{\"o}rn W.\ and Steinmetz, Christian J.\ and Malloy, Colin and Tzanetakis, George and Velarde, Gissel and McNally, Kirk and Henry, Max and Pinto, Nicolas and Noufi, Camille and Clough, Christian and Herremans, Dorien and Fonseca, Eduardo and Engel, Jesse and Salamon, Justin and Esling, Philippe and Manocha, Pranay and Watanabe, Shinji and Jin, Zeyu and Bisk, Yonatan},
   title     = {{HEAR}: Holistic Evaluation of Audio Representations},
   booktitle = {Proceedings of the NeurIPS Competitions and Demonstrations Track},
   year      = {2022},
+}
+
+@article{schroff2015facenet,
+  author    = {Schroff, Florian and Kalenichenko, Dmitry and Philbin, James},
+  title     = {{FaceNet}: A Unified Embedding for Face Recognition and Clustering},
+  journal   = {Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
+  pages     = {815--823},
+  year      = {2015},
+  doi       = {10.1109/CVPR.2015.7298682},
+}
+
+@inproceedings{chen2020simclr,
+  author    = {Chen, Ting and Kornblith, Simon and Norouzi, Mohammad and Hinton, Geoffrey},
+  title     = {A Simple Framework for Contrastive Learning of Visual Representations},
+  booktitle = {Proceedings of the 37th International Conference on Machine Learning (ICML)},
+  year      = {2020},
+}
+
+@article{russell1980circumplex,
+  author    = {Russell, James A.},
+  title     = {A Circumplex Model of Affect},
+  journal   = {Journal of Personality and Social Psychology},
+  volume    = {39},
+  number    = {6},
+  pages     = {1161--1178},
+  year      = {1980},
+  doi       = {10.1037/h0077714},
+}
+
+@article{stoet2017psytoolkit,
+  author    = {Stoet, Gijsbert},
+  title     = {{PsyToolkit}: A Novel Web-Based Method for Running Online Questionnaires and Reaction-Time Experiments},
+  journal   = {Teaching of Psychology},
+  volume    = {44},
+  number    = {1},
+  pages     = {24--31},
+  year      = {2017},
+  doi       = {10.1177/0098628316677643},
+}
+
+
+% --- Food chemistry & taste prediction (FoodDB / FART) -----------
+
+@misc{zimmermann2024fart,
+  author    = {Zimmermann, A. and others},
+  title     = {{FART}: Neural Classifier for Predicting Taste from Compound Structure},
+  year      = {2024},
+  howpublished = {Available via the companion code release of \citet{spanio2026multimodal}},
+}
+
+@misc{foodb,
+  author    = {{FooDB Consortium}},
+  title     = {{FooDB}: A Comprehensive Resource for Food Constituents and Chemistry},
+  howpublished = {\url{https://foodb.ca/}},
 }

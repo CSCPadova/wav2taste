@@ -1,0 +1,112 @@
+\documentclass{article}
+
+
+\usepackage{PRIMEarxiv}
+\usepackage[round]{natbib}
+\usepackage{amsmath} 
+\usepackage{amssymb}
+\usepackage[tableposition=top]{caption}
+\usepackage{subcaption}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{lipsum}
+\usepackage{fancyhdr}       % header
+\usepackage{graphicx}       % graphics
+% \graphicspath{{images/}}     % organize your images and other figures under media/ folder
+
+\bibliographystyle{plainnat}
+
+%Header
+\pagestyle{fancy}
+\thispagestyle{empty}
+\rhead{ \textit{ }} 
+
+% Update your Headers here
+\fancyhead[LO]{A Multimodal Symphony: Integrating Taste and Sound through Generative AI}
+% \fancyhead[RE]{Firstauthor and Secondauthor} % Firstauthor et al. if more than 2 - must use \documentclass[twoside]{article}
+
+  
+%% Title
+\title{A Multimodal Symphony: Integrating Taste and Sound through Generative AI
+%%%% Cite as
+%%%% Update your official citation here when published 
+%\thanks{\textit{\underline{Citation}}: 
+%\textbf{Authors. Title. Pages.... DOI:000000/11111.}} 
+}
+
+\author{
+  Matteo Spanio\\
+  Centro di Sonologia Computazionale (CSC) \\
+  Department of Information Engineering \\
+  University of Padova \\
+  Padova, Italy\\
+  \texttt{spanio@dei.unipd.it} \\
+  %% examples of more authors
+   \And
+  Massimiliano Zampini\\
+  Center for Mind/Brain Sciences (CIMeC) \\
+  University of Trento \\
+  Rovereto, Italy\\
+  \texttt{massimiliano.zampini@unitn.it} \\
+   \And
+  Antonio Rodà \\
+  Centro di Sonologia Computazionale (CSC) \\
+  Department of Information Engineering \\
+  University of Padova \\
+  Padova, Italy\\
+  \texttt{roda@dei.unipd.it} \\
+   \And
+  Franco Pierucci\\
+  SoundFood s.r.l. \\
+  Terni, Italy\\
+  \texttt{franco.pierucci@soundfood.it}\\
+}
+
+
+\begin{document}
+\maketitle
+
+
+\begin{abstract}
+In recent decades, neuroscientific and psychological research has traced direct relationships between taste and auditory perceptions. This article explores multimodal generative models capable of converting taste information into music, building on this foundational research. We provide a brief review of the state of the art in this field, highlighting key findings and methodologies. 
+We present an experiment in which a fine-tuned version of a generative music model (MusicGEN) is used to generate music based on detailed taste descriptions provided for each musical piece. The results are promising: according the participants' ($n=111$) evaluation, the fine-tuned model produces music that more coherently reflects the input taste descriptions compared to the non-fine-tuned model. This study represents a significant step towards understanding and developing embodied interactions between AI, sound, and taste, opening new possibilities in the field of generative AI. We release our dataset, code and pre-trained model at: \url{https://osf.io/xs5jy/}.
+\end{abstract}
+
+
+% keywords can be removed
+\keywords{Generative AI \and Crossmodal correspondences \and Taste \and Audition \and Music}
+
+
+\section{Introduction}\label{sec:intro}
+\input{sections/intro}
+
+
+\section{Background and related work}\label{sec:sota}
+\input{sections/sota}
+
+\section{MusicGEN}\label{sec:musicgen}
+\input{sections/musicgen}
+
+\section{Material and Methods}\label{sec:m-and-m}
+\input{sections/experiment}
+
+\section{Results}\label{sec:results}
+\input{sections/results}
+
+\section{Discussion}\label{sec:discussion}
+\input{sections/discussion}
+
+\section{Conclusions}\label{sec:conclusions}
+\input{sections/conclusions}
+
+%Bibliography
+\bibliography{spanio}  
+
+\end{document}

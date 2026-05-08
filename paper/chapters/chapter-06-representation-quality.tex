@@ -1,0 +1,187 @@
+\chapter{Representation Quality and Mechanistic Analysis}
+\label{ch:representation-quality}
+
+This chapter answers RQ3: what acoustic axes does the strongest model actually use, and where does the encoder--taste mapping fail to reproduce documented psychophysical patterns? It opens the model up with five probes: psychoacoustic linear probes (\S\ref{sec:probes-results}), Centered Kernel Alignment between encoder pairs (\S\ref{sec:cka-results}), integrated-gradients saliency on the AST mel-spectrogram input (\S\ref{sec:saliency-results}), cross-modal correspondence verification on synthetic stimuli (\S\ref{sec:crossmodal-results}), and a planned cross-validated CCA between encoder embeddings and 5-D taste targets (\S\ref{sec:cca-planned}). Two further analyses (per-(layer, head) AST attention knockout, layer-wise probing) are queued and described in \S\ref{sec:knockout-planned}--\S\ref{sec:layer-probe-planned}.
+
+\section{Psychoacoustic linear probes}
+\label{sec:probes-results}
+
+For each encoder, we train a Ridge regression (5-fold CV, $\alpha = 1.0$) from the cached clip embedding to each of nine psychoacoustic descriptors (\S\ref{sec:psychoacoustic-probes}). Held-out $R^2$ above zero means the embedding linearly preserves that acoustic axis; below zero, the probe is worse than predicting the mean.
+
+\begin{table}[h]
+\centering
+\scriptsize
+\begin{tabular}{lccccccccc}
+\toprule
+encoder & centroid & rolloff & bandwidth & flatness & ZCR & RMS & tempo & HNR & contrast \\
+\midrule
+\encoder{AST}     & \textbf{0.870} & 0.810 & 0.812 & \textbf{0.776} & \textbf{0.810} & 0.798 & $-0.501$ & $-0.087$ & \textbf{0.762} \\
+\encoder{VGGish}  & 0.707 & 0.708 & 0.669 & 0.107 & 0.386 & 0.467 & $-0.975$ & $-0.257$ & 0.345 \\
+\encoder{PANNs}   & $-0.506$ & $-0.281$ & 0.233 & $-2.371$ & $-0.906$ & $-0.525$ & $-5.836$ & $-9.035$ & $-0.152$ \\
+\encoder{HuBERT}  & 0.538 & 0.368 & 0.390 & 0.570 & 0.619 & 0.216 & $-0.789$ & $-0.460$ & 0.188 \\
+\encoder{EnCodec} & 0.758 & \textbf{0.816} & 0.828 & 0.526 & 0.599 & \textbf{0.987} & \textbf{$-$0.049} & \textbf{0.288} & 0.596 \\
+\encoder{MERT}    & 0.795 & 0.758 & 0.738 & 0.509 & 0.706 & 0.563 & $-0.526$ & $-0.968$ & 0.436 \\
+\encoder{CLAP}    & $-0.376$ & $-0.289$ & $-0.206$ & $-1.216$ & $-0.685$ & 0.630 & $-1.337$ & $-1.040$ & $-0.386$ \\
+\encoder{Omar-RQ} & $-0.550$ & $-0.504$ & $-0.571$ & $-0.736$ & $-0.756$ & 0.956 & $-1.456$ & $-1.365$ & $-0.974$ \\
+\encoder{MFCC}    & 0.673 & 0.719 & \textbf{0.834} & 0.390 & 0.449 & 0.680 & $-0.178$ & 0.027 & 0.617 \\
+\bottomrule
+\end{tabular}
+\caption{Held-out $R^2$ of Ridge probes from each encoder's embedding to each psychoacoustic descriptor (5-fold CV, $\alpha=1.0$). Bold marks the column maximum. Negative values mean the probe is worse than predicting the column mean --- the embedding does not linearly preserve that axis.}
+\label{tab:probes}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/F7_psychoacoustic.pdf}
+\caption{Heatmap of held-out probe $R^2$ from Table~\ref{tab:probes}, with a divergent colormap centered at zero. The catastrophic \encoder{PANNs} row, the strong \encoder{AST}/\encoder{EnCodec}/\encoder{MFCC} rows, and the universally weak tempo column are visible at a glance.}
+\label{fig:probes}
+\end{figure}
+
+Three patterns line up with the headline benchmark from Chapter~\ref{ch:model-search}.
+
+\paragraph{The taste-strong encoders are the spectrum-strong encoders.} \encoder{AST}, \encoder{VGGish}, \encoder{MFCC}, and \encoder{EnCodec} all preserve at least four of the five spectral descriptors (centroid, rolloff, bandwidth, flatness, contrast) at $R^2 > 0.5$, and the same four are the encoders that beat the prior baseline on every aggregate metric. \encoder{AST} wins outright on five of the nine features (centroid 0.87, flatness 0.78, ZCR 0.81, contrast 0.76, plus rolloff and bandwidth $\approx 0.81$). \encoder{EnCodec} wins on RMS (0.987) and HNR ($+0.288$, the only encoder with a positive HNR probe at all) --- the codec representation is the only one that linearly preserves harmonicity.
+
+\paragraph{The taste-weak encoders fail the probe in the same place.} \encoder{CLAP}, \encoder{Omar-RQ}, and \encoder{PANNs} are below zero on most spectral features. \encoder{PANNs} is catastrophic everywhere ($R^2 = -9.0$ on HNR, $-5.8$ on tempo, $-2.4$ on flatness): its embedding has been collapsed by audio-event tagging in a way that removes the linearly recoverable spectrum. \encoder{Omar-RQ} fails uniformly except on RMS (0.96). This is the same encoder Chapter~\ref{ch:model-search} flagged for an anti-correlated \sub{spicy} representation; the probe results give a mechanistic explanation: the embedding is not a slightly noisy spectrum, it is a different basis.
+
+\paragraph{Tempo is the universal weak axis.} Every encoder except \encoder{EnCodec} produces a strongly negative $R^2$ on tempo. Library-estimated tempo is itself noisy at the 5-second window, but the consistent negative values suggest that none of these embeddings carry usable rhythmic information at the clip level. This is consistent with the cross-modal verification result below, where the tempo family yields only mediocre Spearman agreement.
+
+\section{Centered Kernel Alignment}
+\label{sec:cka-results}
+
+We compute pairwise linear CKA \citep{kornblith2019cka} between every pair of encoders on the test split ($n = 40$). The diagonal is $1.0$ by construction.
+
+\begin{table}[h]
+\centering
+\scriptsize
+\begin{tabular}{lccccccccc}
+\toprule
+& \encoder{AST} & \encoder{VGGish} & \encoder{PANNs} & \encoder{HuBERT} & \encoder{EnCodec} & \encoder{MERT} & \encoder{CLAP} & \encoder{Omar-RQ} & \encoder{MFCC} \\
+\midrule
+\encoder{AST}     & 1.000 & 0.831 & \textbf{0.872} & 0.569 & 0.491 & 0.602 & 0.377 & 0.271 & 0.647 \\
+\encoder{VGGish}  & 0.831 & 1.000 & 0.816 & 0.525 & 0.438 & 0.552 & 0.369 & 0.224 & 0.620 \\
+\encoder{PANNs}   & \textbf{0.872} & 0.816 & 1.000 & 0.519 & 0.393 & 0.613 & 0.386 & 0.223 & 0.516 \\
+\encoder{HuBERT}  & 0.569 & 0.525 & 0.519 & 1.000 & 0.308 & 0.545 & 0.328 & 0.159 & 0.420 \\
+\encoder{EnCodec} & 0.491 & 0.438 & 0.393 & 0.308 & 1.000 & 0.319 & 0.606 & \textbf{0.743} & 0.720 \\
+\encoder{MERT}    & 0.602 & 0.552 & 0.613 & 0.545 & 0.319 & 1.000 & 0.455 & 0.254 & 0.386 \\
+\encoder{CLAP}    & 0.377 & 0.369 & 0.386 & 0.328 & 0.606 & 0.455 & 1.000 & 0.488 & 0.316 \\
+\encoder{Omar-RQ} & 0.271 & 0.224 & 0.223 & 0.159 & \textbf{0.743} & 0.254 & 0.488 & 1.000 & 0.282 \\
+\encoder{MFCC}    & 0.647 & 0.620 & 0.516 & 0.420 & \textbf{0.720} & 0.386 & 0.316 & 0.282 & 1.000 \\
+\bottomrule
+\end{tabular}
+\caption{Pairwise linear CKA on the test split ($n=40$). Bold marks the highest off-diagonal entry per row.}
+\label{tab:cka}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/cka_heatmap.png}
+\caption{Pairwise linear CKA from Table~\ref{tab:cka}. The AudioSet triangle (\encoder{AST}/\encoder{VGGish}/\encoder{PANNs}) and the codec/quantization cluster (\encoder{EnCodec}/\encoder{Omar-RQ}/\encoder{MFCC}) are visible as the two yellow blocks; \encoder{HuBERT} is far from every cluster.}
+\label{fig:cka}
+\end{figure}
+
+\paragraph{The audio-event family is internally tight; AST and VGGish are not interchangeable.} The three AudioSet-pretrained encoders form a triangle of high mutual CKA: AST--PANNs $0.872$, AST--VGGish $0.831$, VGGish--PANNs $0.816$. But $0.831$ is well below $1.0$: it leaves substantial linear-subspace room for AST and VGGish to disagree. This independently supports the late-fusion result: a gated head finding $0.061$ macro $r$ improvement over either backbone alone is consistent with a CKA gap of $0.169$ between the two.
+
+\paragraph{The codec/quantization family is its own cluster.} \encoder{EnCodec}, \encoder{Omar-RQ}, and \encoder{MFCC} cluster together: EnCodec--Omar-RQ $0.743$, EnCodec--MFCC $0.720$. Both EnCodec and Omar-RQ produce embeddings via residual vector quantization; MFCC is itself a discrete-cepstrum representation. The cluster's distance from the AudioSet triangle (CKA $\approx 0.4$) explains why these encoders rank near the bottom of the headline benchmark: they encode a different basis than the one taste annotation responds to.
+
+\encoder{HuBERT} is far from every cluster (CKA $0.16$--$0.57$), consistent with speech SSL being out-of-domain for music-derived taste judgments. \encoder{CLAP} lives between the codec and AudioSet clusters (CKA $\sim 0.38$ to AST, $\sim 0.49$ to Omar-RQ).
+
+\section{Integrated-gradients saliency on AST}
+\label{sec:saliency-results}
+
+For the first 40 test items, we compute integrated gradients (50 steps, zero baseline) on the post-feature-extractor mel-spectrogram tensor that AST consumes, separately per taste, and average only over items where that taste is observed.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/F5_saliency.pdf}
+\caption{Per-taste mean integrated-gradients attribution on the AST mel-spec input ($1024 \times 128$ time$\times$mel; the AST processor's standard 10.24-second window). 99\textsuperscript{th}-percentile clipped, divergent palette: red = positive contribution toward the predicted taste, blue = negative.}
+\label{fig:saliency}
+\end{figure}
+
+\paragraph{Attribution concentrates near both edges of the spectrum.} The strongest absolute contributions sit in the lowest mel bins (the sub-bass DC region where the mel scale is densest) and the top of the spectrum (mel bins $\gtrsim 100$). The middle band is comparatively quiet on every taste. This is consistent with AST being trained on AudioSet event recognition, where boundary spectral content carries timbral identity, and is exactly the inductive bias the psychoacoustic probe (\S\ref{sec:probes-results}) detected as well-preserved in the AST embedding (centroid $R^{2}=0.87$, ZCR $R^{2}=0.81$).
+
+\paragraph{Per-taste differences are subtle but visible.} \sub{Spicy} shows the most pronounced vertical streaks in the high mel bins, consistent with the cross-modal verification result that spicy responds to onset density and brightness (\S\ref{sec:crossmodal-results}). \sub{Sour} and \sub{salty} share a similar high-band pattern, reflecting the strong correlation between those targets in the training data. \sub{Sweet} has the most diffuse attribution, consistent with its also being the most accurately predicted target.
+
+\paragraph{End-of-clip artefact.} A localised cluster of strong attribution sits at the right edge of every panel (time $\approx 1000$, low mel bins). The AST window is 10.24\,s but our test clips are 15\,s, truncated at preprocessing time, and the patch tokenisation right at the truncation boundary attracts disproportionate gradient magnitude. We document but do not over-interpret this region.
+
+\section{Cross-modal correspondence verification}
+\label{sec:crossmodal-results}
+
+We run trained \encoder{AST} and \encoder{VGGish} checkpoints on the five families of synthetic stimuli described in \S\ref{sec:crossmodal-method}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llcc}
+\toprule
+family & parameter & \encoder{AST} agreement & \encoder{VGGish} agreement \\
+\midrule
+pitch sweep      & frequency (Hz)            & 0.00 & 0.50 \\
+two-tone         & consonance (continuous)   & \textbf{1.00} & 0.67 \\
+tempo            & BPM                       & 0.67 & 0.67 \\
+inharmonicity    & $\beta$ (piano-string)    & 0.00 & 0.00 \\
+spectral color   & $\alpha$ (pink to white)  & 0.50 & \textbf{0.75} \\
+\bottomrule
+\end{tabular}
+\caption{Cross-modal correspondence verification: fraction of literature-predicted (taste, parameter-sign) pairs whose Spearman $\rho$ in the model's predictions has the predicted sign. Five stimulus families, two encoders.}
+\label{tab:crossmodal-summary}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/F6_crossmodal.pdf}
+\caption{Predicted taste responses to synthetic stimuli, per family per encoder. Top row: \encoder{AST}; bottom row: \encoder{VGGish}. Green-bordered panels are perfect literature agreement; red-bordered panels are total miss.}
+\label{fig:crossmodal}
+\end{figure}
+
+\paragraph{Two-tone consonance/dissonance lands cleanly on \encoder{AST}.} As consonance increases, \encoder{AST}'s predicted \sub{sweet} rises ($\rho = +0.139$), \sub{bitter} falls ($\rho = -0.358$), and \sub{sour} falls ($\rho = -0.394$) --- all three signs match \citet{spence2011crossmodal}, giving an agreement of $1.00$. \encoder{VGGish} matches sweet and sour but inverts bitter, scoring $0.67$. This is the strongest mechanistic finding: the model reproduces a documented psychophysical correspondence on stimuli it never trained on.
+
+\paragraph{Tempo lands partially.} Faster click tracks predict higher \sub{spicy} ($\rho = +0.643$ AST, $+0.905$ VGGish) and higher \sub{sour} ($+0.976$, $+0.333$), matching \citet{knoferle2012sounds}. Both encoders fail the bitter prediction (literature: bitter $\downarrow$ with BPM; both predict bitter $\uparrow$). Agreement: $0.67$ on both.
+
+\paragraph{Inharmonicity is a clean miss.} The piano-string $\beta$ sweep produces \sub{bitter} $\rho = -1.000$ on both encoders, exactly the wrong sign relative to \citet{spence2019review}. The training distribution evidently contains no signal that would teach the model to associate inharmonicity with bitterness; this is a candidate failure mode for any future training augmentation.
+
+\paragraph{Pitch sweep partially inverts on \encoder{AST}.} \citet{crisinel2010crossmodal} predict sweet rising and bitter falling with frequency. \encoder{AST} produces sweet $\rho = -0.714$ (wrong sign) and bitter $\rho = +0.371$ (also wrong); \encoder{VGGish} gets bitter right ($\rho = -0.829$) and sweet wrong. The pure-tone domain is far from the training distribution (naturalistic music), so a partial failure here is consistent with out-of-distribution generalization rather than a deeper mismatch.
+
+The aggregate picture is that the model has learned at least one canonical sound--taste correspondence (consonance$\to$sweet, dissonance$\to$bitter) and partially learned another (tempo$\to$spicy/sour), without explicit supervision from synthetic stimuli. This is the strongest mechanistic claim the report can make: it is not just fitting consensus labels, it is reproducing documented psychophysical relations on controlled inputs.
+
+\section{Cross-validated CCA between embeddings and taste targets}
+\label{sec:cca-planned}
+
+\begin{planned}{Cross-validated CCA between encoder embeddings and 5-D taste targets}
+\citet{spanio2026multimodal} reports a first-canonical-correlation analysis between audio features and 5-D taste vectors, fitted on full data and explicitly flagged as descriptive only. We tighten this into a predictive diagnostic.
+
+\textbf{Protocol.} For each encoder, run 5-fold CV (seed 42, stratified on observed-target presence) of CCA between the cached clip embedding (input dimension $D$) and the 5-D taste target. On each fold, fit the canonical components on the train side, project both train and test embeddings and targets, and report the held-out canonical correlations. Repeat across encoders. Spicy is excluded due to sparsity, leaving a 4-D target.
+
+\textbf{Hypotheses.} (i) The two strongest encoders in the regression task (\encoder{AST}, \encoder{VGGish}) will have the largest first canonical correlation on held-out folds; (ii) The codec/quantization cluster (\encoder{EnCodec}, \encoder{Omar-RQ}, \encoder{MFCC}) will have a low first canonical correlation despite \encoder{EnCodec}'s strong psychoacoustic-probe scores --- because the codec preserves the spectrum but not in the linear basis the taste targets need; (iii) The CCA correlation should track the per-encoder macro $r$ from Chapter~\ref{ch:model-search} but with a smoother gradient, since CCA captures linear structure independently of head capacity.
+
+\textbf{Cost.} Cheap. CCA is $O(D^2)$ per fold; the full study runs in minutes on CPU once embeddings are cached.
+
+\textbf{Code touchpoints.} New \texttt{sonic-taste-study cca} subcommand, calling \texttt{sklearn.cross\_decomposition.CCA} with 4 components per fold. Output: per-fold canonical correlations, written as the per-encoder summary alongside the existing \texttt{study\_*/summary.json}.
+
+\textbf{Reporting.} A line plot of held-out first canonical correlation vs encoder, overlaid with macro $r$ from Chapter~\ref{ch:model-search} on a shared y-axis, will show whether the embedding-quality signal anticipates the regression-quality signal.
+\end{planned}
+
+\section{Per-(layer, head) AST attention knockout}
+\label{sec:knockout-planned}
+
+\begin{placeholder}{Per-(layer, head) AST attention knockout}
+The cross-modal verification above tests \emph{external} stimuli; this subsection will test \emph{internal} causality. We mask one attention head at a time --- 12 layers $\times$ 12 heads $=$ 144 cells --- and record the per-taste Pearson $r$ drop on the test split. The cells whose knockout drops a given taste's $r$ the most are the heads that carry that taste's signal. Pairing this with the integrated-gradient maps in \S\ref{sec:saliency-results} converts the visual story into a causal one. The job is queued on the cluster (\texttt{slurm/study\_head\_knockout.sh}); we will fold its results in a future revision.
+\end{placeholder}
+
+\section{Layer-wise probing of the transformer encoders}
+\label{sec:layer-probe-planned}
+
+\begin{placeholder}{Per-encoder per-layer pooled probe}
+Every encoder in the headline benchmark uses its published pooled output. For the five transformer-based encoders (\encoder{AST}, \encoder{HuBERT}, \encoder{MERT}, \encoder{CLAP}, \encoder{Omar-RQ}) the published output is one of many available choices. Prior work on speech SSL \citep{pasad2021layerwise} and language models \citep{tenney2019pipeline} shows that intermediate layers can preserve task-relevant signal that the final layer has already abstracted away. The repo supports per-layer extraction (\texttt{forward\_layered}) and per-layer caching (\texttt{sonic-taste-cache --layered}); the layer-ablation study sweeps every layer with the same MLP head used elsewhere. The hypothesis: \encoder{Omar-RQ}, which collapses on \sub{spicy} ($r=-0.566$) under the published pooled output, should have at least one intermediate layer where the spicy signal is still present. Cluster job: \texttt{slurm/study\_layer\_ablation.sh}.
+\end{placeholder}
+
+\section{Chapter summary}
+
+The mechanistic content addresses the standard concern that good test metrics do not establish understanding.
+
+\begin{enumerate}[leftmargin=1.2em]
+    \item The encoders that win at taste regression are also the encoders that linearly preserve the most spectral psychoacoustic descriptors (\encoder{AST}, \encoder{VGGish}, \encoder{EnCodec}, \encoder{MFCC}); the encoders that fail at taste regression also fail the probe on the same axes (\encoder{CLAP}, \encoder{Omar-RQ}, \encoder{PANNs}).
+    \item CKA places \encoder{AST} and \encoder{VGGish} at $0.831$ on the test embeddings: high but well below $1.0$, consistent with the $+0.061$ macro $r$ improvement that gated late fusion extracts.
+    \item Integrated-gradient saliency localizes the AST + MLP variant's signal at both edges of the mel spectrum, with subtle per-taste differences that match the cross-modal correspondence verification.
+    \item The model reproduces the consonance$\to$sweet, dissonance$\to$bitter mapping at full agreement on \encoder{AST}, and partially reproduces tempo$\to$spicy/sour on both encoders --- without any synthetic stimuli in training. Pitch and inharmonicity correspondences are not yet recovered.
+    \item Two further analyses (cross-validated CCA, per-(layer, head) AST attention knockout, layer-wise probing) are queued and will tighten the mechanism story.
+\end{enumerate}

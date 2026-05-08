@@ -1,0 +1,259 @@
+\chapter{Methodology}
+\label{ch:methodology}
+
+This chapter formalizes the task (\S\ref{sec:task}), the architecture and encoder suite (\S\ref{sec:arch}--\S\ref{sec:encoder-suite}), the adaptation regimes (\S\ref{sec:adaptation-regimes}), the head variants and fusion strategies (\S\ref{sec:heads}--\S\ref{sec:fusion-methodology}), the training loss (\S\ref{sec:loss}), and the evaluation protocol (\S\ref{sec:eval-protocol}). It then introduces the three new evaluation probes that distinguish this report from the encoder-ablation literature: a Mahalanobis ambiguity probe (\S\ref{sec:mahalanobis}), Mantel and Procrustes diagnostics on stimulus--stimulus distance matrices (\S\ref{sec:geometry}), and a cross-validated CCA between encoder embeddings and taste targets (\S\ref{sec:cca}). Section~\ref{sec:transformation-method} sets out the methodology for the planned taste-controlled embedding transformation; Section~\ref{sec:reproducibility} closes with the reproducibility convention.
+
+\section{Task formulation}
+\label{sec:task}
+
+Given an audio clip $x$, the goal is to predict a five-dimensional taste vector
+\[
+    \hat{y} = (\hat{y}_{\text{sweet}},\; \hat{y}_{\text{bitter}},\; \hat{y}_{\text{salty}},\; \hat{y}_{\text{sour}},\; \hat{y}_{\text{spicy}}) \in [0, 1]^5.
+\]
+The order is fixed --- this is a load-bearing project convention, since saved checkpoints index outputs by position. Targets are partially observed; let $m \in \{0, 1\}^5$ denote the observation mask for a sample. Training minimizes a masked regression loss only over observed cells. We report metrics per target and macro-averaged across observed targets.
+
+\section{Base architecture}
+\label{sec:arch}
+
+The base model is intentionally simple:
+\[
+    x \;\to\; f_{\theta}(x) \;\to\; h_{\phi}(f_{\theta}(x)) \;\to\; \hat{y},
+\]
+where $f_{\theta}$ is a pretrained audio encoder and $h_{\phi}$ is a small head with sigmoid-bounded outputs. The simplicity is a methodological choice: we are not trying to hide modeling decisions behind a large end-to-end stack; we are trying to isolate which encoder families and transfer regimes actually matter, and to make the contribution of each component legible.
+
+The default search stage uses frozen encoders plus cached clip-level embeddings. This makes broad model comparison fast (head training takes seconds on CPU once the cache is built) and keeps the first pass focused on representational transfer rather than optimization instability. Cached embeddings live at \texttt{\textasciitilde/.cache/sonic-taste-regressor/<encoder>/}; cache invalidation is keyed on the encoder name and the dataset commit hash. Full or LoRA adaptation, when used, is performed on the full audio path with no cache.
+
+\section{Encoder suite}
+\label{sec:encoder-suite}
+
+We compare nine encoders chosen to span the major families of pretrained audio representations rather than to maximize parameter count. The intent is to test which inductive biases transfer to taste prediction, not to leaderboard-fit. Table~\ref{tab:encoders} summarizes the suite; each row is included precisely because it differs from the others on at least one of pretraining domain, supervision style, or model class. Primary references for each row are given in \S\ref{sec:bg-encoders}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Encoder & Family & Role in the suite \\
+\midrule
+\encoder{MFCC}     & DSP features                         & Floor: any learned encoder must beat this \\
+\encoder{VGGish}   & AudioSet CNN ($\sim$72M)              & Small CNN reference \\
+\encoder{PANNs}    & AudioSet CNN14 ($\sim$80M)            & Mid-size audio-event CNN \\
+\encoder{AST}      & AudioSet transformer ($\sim$86M)      & Large transformer reference \\
+\encoder{CLAP}     & Audio--text contrastive               & Multimodal supervision \\
+\encoder{MERT}     & Music self-supervision (HuBERT-style) & Music-domain SSL \\
+\encoder{Omar-RQ}  & Music self-supervision (RQ tokens)    & Alternative music-SSL \\
+\encoder{HuBERT}   & Speech self-supervision               & Out-of-domain SSL control \\
+\encoder{EnCodec}  & Neural audio codec                    & Codec-derived encoder \\
+\bottomrule
+\end{tabular}
+\caption{Encoder suite. Selection is over family rather than scale, so the benchmark answers ``which family transfers?'' rather than ``which has more parameters?''}
+\label{tab:encoders}
+\end{table}
+
+For each encoder we adopt the published preprocessing pipeline (sampling rate, mel parameters, tokenization) and use the post-pooling clip-level embedding. The MLP head and other parametric heads are identical across encoders apart from input dimension. The non-parametric heads (kNN, Gaussian process) take the same embedding without further pooling.
+
+A separate prior baseline is \encoder{ast-5head-ref}: five separately fine-tuned AST classifiers, one per taste, loaded from the published \texttt{csc-unipd/ast-finetuned-<taste>} repos. This is not a member of the encoder suite (it is not trained here, only evaluated) and serves as the reference comparator from \citet{rodriguez2024sonic}.
+
+\section{Adaptation regimes}
+\label{sec:adaptation-regimes}
+
+We consider three adaptation regimes for the encoder.
+
+\begin{description}[style=nextline,leftmargin=1.2em]
+    \item[Frozen.] $\theta$ fixed; only $\phi$ is trained. Embeddings cached, head training runs on CPU in seconds. This is the default for all encoder-comparison experiments.
+    \item[LoRA.] Low-rank adapters \citep{hu2022lora} on the encoder's attention $\{Q, K, V\}$ projections at rank $r$ (default $r = 8$, $\sim 0.5\%$ of encoder parameters), trained jointly with $\phi$. Embeddings are not cached because the adapted forward pass changes per gradient step. Used in Chapter~\ref{ch:model-search} on \encoder{AST} only.
+    \item[Full fine-tuning.] All encoder parameters trained jointly with $\phi$. Used as a controlled overfitting reference in Chapter~\ref{ch:model-search} on \encoder{AST} only.
+\end{description}
+
+The matrix is asymmetric on purpose: the LoRA $\times$ \{GP, hetero, kNN\} cells are not run because non-MLP heads operate on cached embeddings and a LoRA-adapted encoder would require re-caching at every gradient step. Chapter~\ref{ch:model-search} reports $\Delta$ macro-$r$ for LoRA $\times$ MLP relative to frozen $\times$ MLP and notes the missing cells.
+
+\section{Head variants}
+\label{sec:heads}
+
+The choice of $h_{\phi}$ matters more than the simplicity of the base architecture suggests. We compare five variants on cached embeddings, with identical hyperparameters across the parametric variants and five seeds each $\{11, 22, 33, 44, 55\}$:
+
+\begin{itemize}[leftmargin=1.2em]
+    \item \textbf{linear}: a single $\mathrm{Linear}(D, 5)$ followed by sigmoid; no hidden layer.
+    \item \textbf{mlp} (default): one hidden layer of width 256 with ReLU and dropout 0.2, then $\mathrm{Linear}(256, 5)$ + sigmoid.
+    \item \textbf{heteroscedastic}: a shared trunk feeds two heads producing $\mu \in [0,1]^{5}$ and $\log\sigma^{2} \in \mathbb{R}^{5}$, trained with masked Gaussian negative log-likelihood.
+    \item \textbf{kNN}: distance-weighted $k$-NN regression ($k{=}5$, cosine metric) per target on the train+val set; per-query $\sigma$ is the max of the neighbor std and the leave-fit residual std.
+    \item \textbf{GP}: Gaussian-process regression per target with a Mat\'ern$(\nu{=}5/2)$ + WhiteKernel kernel, length scales optimized via marginal likelihood. Posterior mean $\to$ prediction; posterior std $\to$ NLL noise model.
+\end{itemize}
+
+For comparable calibration we report a test-set NLL across all variants: deterministic heads use the per-target train residual variance as their noise model; the heteroscedastic head and the GP use their predicted variance directly; the kNN head uses the neighbor- or residual-std hybrid. The empirical comparison is in Chapter~\ref{ch:model-search}.
+
+\section{Late fusion}
+\label{sec:fusion-methodology}
+
+Two fusion strategies are tested in Chapter~\ref{ch:model-search}.
+
+\paragraph{Gated late fusion.} Each encoder produces its own clip-level embedding, and a learned gating MLP weights the two embeddings before feeding them into a shared MLP head. Both encoder caches are reused; only the fusion head is trained. This is the architecture of our earlier draft and serves as the architectural reference.
+
+\paragraph{Plain concatenation.} The two embeddings are concatenated into a single vector $[\mathbf{x}^{(1)} ; \mathbf{x}^{(2)}] \in \mathbb{R}^{D_1 + D_2}$ and passed directly to any of the five heads from \S\ref{sec:heads}. No learned mixer. The empirical finding (Chapter~\ref{ch:model-search}) is that with a Gaussian-process head, plain concatenation matches or beats the gated version.
+
+\section{Training loss}
+\label{sec:loss}
+
+The primary objective is masked mean squared error:
+\[
+    \mathcal{L}_{\text{masked-MSE}} \;=\; \frac{\sum_{i=1}^{N}\sum_{c=1}^{5} m_{ic}(\hat{y}_{ic} - y_{ic})^{2}}{\sum_{i=1}^{N}\sum_{c=1}^{5} m_{ic}}.
+\]
+For sparse-target analysis, we also evaluate inverse-frequency target weighting. Let $\nu_c$ be the number of training items observing target $c$. We define $w_c = (\bar{\nu}/\nu_c)^{\beta}$ with $\bar{\nu} = \frac{1}{5}\sum_c \nu_c$ and $\beta = 0.5$ as the default temperature, then minimize
+\[
+    \mathcal{L}_{\text{weighted-MSE}} \;=\; \frac{\sum_{i, c} w_c \, m_{ic} (\hat{y}_{ic} - y_{ic})^{2}}{\sum_{i, c} w_c \, m_{ic}}.
+\]
+This is intended as a corrective for \sub{spicy}, which has $\nu_c \approx 46$ vs.\ \sub{sweet}'s $\nu_c \approx 204$. Chapter~\ref{ch:model-search} reports the comparison.
+
+\section{Evaluation protocol}
+\label{sec:eval-protocol}
+
+Every per-target metric is reported with both Pearson $r$ and Spearman $\rho$. Pearson is the natural fit for continuous taste regression; Spearman is the robustness check, especially for \sub{spicy} ($n = 20$). Macro averages are computed across observed targets only. Below we list the supplementary diagnostics that go beyond per-stimulus error.
+
+\subsection{Bootstrap confidence intervals}
+\label{sec:bootstrap}
+
+For every reported per-target $r$ and macro $r$, we compute a 2000-resample paired bootstrap on the test items: for two methods $A$ and $B$, the bootstrap distribution of $\Delta r = r_A - r_B$ on the same resampled items gives a paired CI and a paired $p$-value (proportion of resamples with $\Delta r$ on the wrong side of zero). This is the basis for the significance tables in Chapter~\ref{ch:model-search}.
+
+\subsection{Seed and k-fold variability}
+\label{sec:seeds-kfold}
+
+The base configurations are re-run with five seeds $\{11, 22, 33, 44, 55\}$ to bound seed-induced variance. Independently, we run 5-fold CV over train+val with the test split untouched (\texttt{kfold-seed=42}) to bound split-induced variance. The two bounds answer different questions: seed variance answers ``how reproducible is this number under the same data?'' and k-fold variance answers ``how reproducible is this number under different held-out subsets of the train data?'' Both are reported.
+
+\subsection{Permutation tests}
+\label{sec:permutation-tests}
+
+Per-target label-shuffle permutation tests (1000 shuffles of the test labels with predictions held fixed) provide a per-target $p$-value on the null hypothesis that the test correlation arose by chance. With per-target $n \in \{20, 40\}$, this is a small-sample sanity check; we report it alongside the headline $r$ in Chapter~\ref{ch:model-search}.
+
+\subsection{Source-stratified evaluation against the inter-rater ceiling}
+\label{sec:source-strat}
+
+Every aggregate metric is also reported per source (\sub{valentina} on $n = 20$, \sub{tasty-musicgen} on $n = 20$ for the four common tastes), and read against the per-source per-target inter-annotator $r$ from \S\ref{sec:ceiling}. We also report the model-to-ceiling \emph{ratio} $r_{\text{model}} / r_{\text{ceiling}}$ per source: ratios above 1.0 do not mean the task is solved, they mean the model tracks the dataset consensus more strongly than a single leave-one-out rater does. Chapter~\ref{ch:generalization} fully exposes this.
+
+\subsection{Mahalanobis ambiguity probe}
+\label{sec:mahalanobis}
+
+Per-stimulus error tells us how close the model's prediction is to the ground-truth taste vector. It does not tell us whether the model preserves the \emph{perceived clarity} of stimuli that are dominated by a single taste. \citet{frommholz2026predicting} introduced a clean operationalization of this: each taste defines an ``ideal unambiguous'' direction (a unit vector along that taste axis), and the Mahalanobis distance from a stimulus's ground-truth or predicted vector to that direction --- under the empirical covariance of all observed test vectors --- captures how strongly that stimulus expresses the taste, accounting for the correlation structure of the other tastes.
+
+We adopt this idea verbatim. Let $\Sigma$ be the empirical covariance matrix of the 5-D test taste vectors (ground-truth, observed cells only). For each canonical direction $\mathbf{e}_c$ (one-hot for taste $c$) and each test stimulus $i$, define
+\begin{align*}
+    d^{\text{gt}}_{ic} \;&=\; \sqrt{(\mathbf{y}_i - \mathbf{e}_c)^{\top} \Sigma^{-1} (\mathbf{y}_i - \mathbf{e}_c)},\\
+    d^{\text{pred}}_{ic} \;&=\; \sqrt{(\hat{\mathbf{y}}_i - \mathbf{e}_c)^{\top} \Sigma^{-1} (\hat{\mathbf{y}}_i - \mathbf{e}_c)}.
+\end{align*}
+The per-taste \emph{ambiguity preservation correlation} is the Spearman rank correlation between the vectors $(d^{\text{gt}}_{ic})_{i=1}^{n}$ and $(d^{\text{pred}}_{ic})_{i=1}^{n}$. A value near $1.0$ means the model preserves the rank order of stimuli by their distance from the canonical pure-taste direction --- the model knows which stimuli are clear examples of taste $c$ and which are ambiguous. Reported per-taste; macro-averaged. We treat this as a complement, not a substitute, to per-target Pearson $r$.
+
+\subsection{Stimulus geometry preservation: Mantel and Procrustes}
+\label{sec:geometry}
+
+Two stimulus-level distance matrices can be compared independently of per-stimulus error: the predicted distance matrix $D^{\text{pred}}_{ij} = \|\hat{\mathbf{y}}_i - \hat{\mathbf{y}}_j\|_2$ and the ground-truth distance matrix $D^{\text{gt}}_{ij} = \|\mathbf{y}_i - \mathbf{y}_j\|_2$. If the model preserves the relational geometry of the test set, the two matrices should be correlated.
+
+We compute three diagnostics on $D^{\text{pred}}$ and $D^{\text{gt}}$, all standard in ecology and morphometrics and adopted by \citet{spanio2026multimodal} for cross-modal validation:
+
+\begin{description}[style=nextline,leftmargin=1.2em]
+    \item[Mantel correlation.] The Pearson correlation between the upper-triangular entries of the two matrices, with significance assessed via a permutation test that randomly relabels rows/columns of one matrix.
+    \item[Procrustes / PROTEST.] Optimal scaling, rotation, and translation that aligns the configuration matrix from $D^{\text{pred}}$ to that from $D^{\text{gt}}$ (after classical multidimensional scaling), and the residual sum of squares $m^2$ \citep{peres2001procrustes}. Significance via permutation.
+    \item[CMD.] The cosine-based measure of distance matrix similarity for high-dimensional regimes.
+\end{description}
+
+These are \emph{structural} diagnostics --- two models can have the same per-stimulus error and very different relational geometry. Chapter~\ref{ch:generalization} reports them on the headline configurations.
+
+\subsection{Cross-validated CCA between embeddings and taste targets}
+\label{sec:cca}
+
+\citet{spanio2026multimodal} reports a first-canonical-correlation analysis between audio features and 5-D taste vectors, fitted on full data and explicitly flagged as descriptive only. We tighten this into a predictive diagnostic by running 5-fold cross-validated canonical correlation analysis between each encoder's embedding and the 5-D taste targets, reporting cross-validated canonical correlations on held-out folds. This is an \emph{embedding-quality} diagnostic that complements the per-target regression metrics: a high CCA on a held-out fold says that the embedding linearly captures shared structure with the targets, even before any head is trained.
+
+This is a planned analysis (Chapter~\ref{ch:representation-quality}) but the protocol is fixed here: 5-fold splits seeded at $42$, train on the full embedding $\times$ 5-D target on the train side of the fold, report the canonical correlations evaluated on the held-out side. Spicy is excluded from the CCA target due to its sparsity.
+
+\section{Representation-quality probes}
+\label{sec:repr-probes}
+
+The mechanistic-analysis chapter (Chapter~\ref{ch:representation-quality}) uses four further probes, summarized here for completeness.
+
+\subsection{Psychoacoustic linear probes}
+\label{sec:psychoacoustic-probes}
+
+For each encoder, we train a Ridge regression (5-fold CV, $\alpha=1.0$) from the cached clip embedding to each of nine psychoacoustic descriptors computed via librosa \citep{mcfee2015librosa}: spectral centroid, spectral rolloff, spectral bandwidth, spectral flatness, zero-crossing rate, RMS energy, tempo (estimated BPM), harmonic-to-noise ratio (HNR), and a dissonance proxy via spectral contrast. Held-out $R^2$ above zero means the embedding linearly preserves that acoustic axis; below zero, the probe is worse than predicting the mean.
+
+\subsection{Centered Kernel Alignment}
+\label{sec:cka-method}
+
+We compute pairwise linear Centered Kernel Alignment \citep{kornblith2019cka} between every pair of encoders on the test split ($n = 40$). CKA is invariant to invertible linear transformations and orthogonal rotations, which makes it appropriate for comparing audio embeddings of different dimensions.
+
+\subsection{Integrated-gradients saliency}
+\label{sec:ig-method}
+
+Integrated gradients \citep{sundararajan2017ig} on the post-feature-extractor mel-spectrogram tensor that AST consumes, per taste, with 50 steps and a zero baseline. Differentiability requires the head to be smooth in the input, so we use the AST + MLP variant for saliency. The averaged maps localize which time--frequency regions drive each taste prediction.
+
+\subsection{Cross-modal correspondence verification}
+\label{sec:crossmodal-method}
+
+Five families of synthetic stimuli, each grounded in the psychophysical literature, are passed through trained checkpoints. For each (family, taste) pair we compute Spearman $\rho$ between the stimulus parameter and the model's predicted taste, and check whether the sign matches the literature prediction.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Family & Parameter & Literature prediction \\
+\midrule
+Pitch sweep    & frequency (Hz)         & sweet $\uparrow$, bitter $\downarrow$ \citep{crisinel2010crossmodal} \\
+Two-tone       & consonance              & sweet $\uparrow$, bitter $\downarrow$, sour $\downarrow$ \citep{spence2011crossmodal} \\
+Click track    & BPM                     & spicy $\uparrow$, sour $\uparrow$, bitter $\downarrow$ \citep{knoferle2012sounds} \\
+Inharmonicity  & piano-string $\beta$    & bitter $\uparrow$ \citep{spence2019review} \\
+Spectral color & pink--white $\alpha$    & spicy $\uparrow$, sweet $\downarrow$ \citep{wang2017assessing} \\
+\bottomrule
+\end{tabular}
+\caption{Synthetic-stimulus families and their literature-grounded predictions. Per-family agreement is the fraction of (taste, prediction) pairs whose sign matches; only signed predictions are scored.}
+\label{tab:crossmodal-protocol}
+\end{table}
+
+\section{Taste-controlled embedding transformation}
+\label{sec:transformation-method}
+
+This section sets out the methodology for the planned Chapter~\ref{ch:transformation}.
+
+\subsection{Setting}
+
+Given a frozen encoder $f_{\theta}$ and a regression head $h_{\phi}$ trained as above, we have for any track $\mathbf{x}_s$ both an embedding $f_{\theta}(\mathbf{x}_s) \in \mathbb{R}^{D}$ and a 5-D taste vector $\mathbf{t}_s = h_{\phi}(f_{\theta}(\mathbf{x}_s)) \in [0, 1]^{5}$. The taste-controlled retrieval task is: given a seed embedding $\mathbf{x}_s$ and a target taste shift $\mathbf{t}_t$ (e.g., the same as $\mathbf{t}_s$ but with the sweet coordinate increased by 0.3), retrieve the track in a corpus whose embedding is closest to a transformed embedding $\hat{\mathbf{x}}_t = g(\mathbf{x}_s, \mathbf{t}_s, \mathbf{t}_t)$, where $g$ is a small learned head.
+
+\subsection{Architecture (after \citealp{wilkins2026controllable})}
+
+A 3-MLP stack:
+\begin{itemize}[leftmargin=1.2em]
+    \item $p_s$: project the seed embedding through one hidden layer (width 1024, dropout 0.3) to a 512-D vector.
+    \item $p_y$: project the taste shift $\mathbf{t}_t - \mathbf{t}_s \in [-1, 1]^{5}$ through one hidden layer (width 64, dropout 0.4) to a 128-D vector. The increased capacity prevents the seed embedding's dimensionality from dominating.
+    \item $p_f$: a single linear layer with dropout 0.3 from the 640-D concatenation $[p_s; p_y]$ back to the embedding dimension $D$.
+\end{itemize}
+Output: $\hat{\mathbf{x}}_t = p_f([\,p_s(\mathbf{x}_s);\, p_y(\mathbf{t}_t - \mathbf{t}_s)\,])$.
+
+\subsection{Sampling mechanism for proxy targets}
+\label{sec:transformation-sampling}
+
+Unlike tempo, taste cannot be transformed in the input signal. We adapt the \citeauthor{wilkins2026controllable} top-$K$ sampling. For every track in the corpus, we precompute the top-100 most similar tracks per taste-profile bucket (defined as a discretization of $[0,1]^{5}$ into bins, e.g., $\mathbf{t}_t$ within $\epsilon = 0.15$ of a target profile). At training time, given a seed and a target profile, we draw a target track uniformly from the top-100 most similar tracks within the target bucket. When seed and target profiles match within $\epsilon$, the seed itself is the target (forces $g$ to learn an identity).
+
+\subsection{Loss design}
+\label{sec:transformation-loss}
+
+Three complementary losses, each $\lambda = 1$ by default:
+\begin{align*}
+    \mathcal{L}_{\text{cosine}} \;&=\; \tfrac{1}{B} \sum_{i} \big(1 - \cos(\hat{\mathbf{x}}_t^{(i)},\, \mathbf{x}_t^{(i)})\big), \\
+    \mathcal{L}_{\text{triplet}} \;&=\; \tfrac{1}{B} \sum_{i} \max\!\big(0,\; \alpha + \cos(\hat{\mathbf{x}}_t^{(i)}, \mathbf{x}_s^{(i)}) - \cos(\hat{\mathbf{x}}_t^{(i)}, \mathbf{x}_t^{(i)})\big), \quad \alpha = 0.3, \\
+    \mathcal{L}_{\text{cosBCE}} \;&=\; \tfrac{1}{B} \sum_{i} \mathrm{BCE}\!\big(\sigma(\gamma \cos(\hat{\mathbf{x}}_t^{(i)}, \mathbf{x}_t^{(i)})),\; t^{(i)}\big), \quad \gamma = 3.
+\end{align*}
+The BCE target $t^{(i)}$ is $1$ when the seed and target taste profiles match within $\epsilon$ and $0.5$ otherwise, exactly as in \citet{wilkins2026controllable}. The full loss is the sum.
+
+\subsection{Evaluation}
+\label{sec:transformation-eval}
+
+Three primary metrics, all computed at the nearest neighbor of the transformed embedding in the corpus:
+\begin{description}[style=nextline,leftmargin=1.2em]
+    \item[Taste P@1.] Fraction of nearest neighbors whose predicted taste profile is within $\epsilon$ of the target taste profile, averaged over (seed, target) test pairs.
+    \item[Genre / instrumentation P@1.] Fraction of nearest neighbors whose seed-side metadata (genre, instrumentation) matches the seed track. The FMA-extended corpus has rich metadata; we use the same Genre P@1 and Instrumentation Jaccard@1 metrics as \citet{wilkins2026controllable}.
+    \item[Cycle consistency.] Apply $g$ iteratively over five hops, each time toward a new random target, and check that taste P@1 stays above the random baseline.
+\end{description}
+
+The Oracle baseline (the proxy target itself, which has Taste P@1 trivially $1$) and the centroid baseline (use the average embedding of the target taste bucket) are reported alongside.
+
+\section{Reproducibility convention}
+\label{sec:reproducibility}
+
+Every experiment in the report is implemented as a \texttt{sonic-taste-study} subcommand checked into the repository. Each experiment writes a \texttt{summary.json} with the configuration, the hardware, the random seed, and the resulting metrics. Figures are generated by \texttt{paper/make\_figures.py} from those summaries, so any figure is regenerable from a single command. The bibliography of slurm scripts is in \texttt{slurm/}; per-job time and memory are documented in each script's header. The unified Hugging Face dataset is at \dataset; the reproducibility checklist (Appendix~\ref{app:repro}) collects the seeds, hyperparameters, and hardware used in the report.

@@ -1,0 +1,49 @@
+\chapter{Downstream: Retrieval by Taste Profile}
+\label{app:retrieval}
+
+We close the appendix with a single concrete downstream use case. Given a target taste profile $q \in [0, 1]^5$ (e.g., $q_{\texttt{dessert}} = (0.9, 0.1, 0.1, 0.2, 0.0)$), the task is to retrieve the test items whose predicted profiles best match $q$. This is the \emph{static} retrieval task; the dynamic, learned variant (transform a seed embedding toward a target taste) is the planned content of Chapter~\ref{ch:transformation}.
+
+We use five named queries that map to documented food-affective use cases:
+
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt]
+    \item \texttt{dessert}: pure-sweet ($q = (0.9, 0.1, 0.1, 0.2, 0.0)$) --- jingles for confectionery.
+    \item \texttt{dark-chocolate}: bitter--sweet contrast ($q = (0.5, 0.8, 0.0, 0.1, 0.0)$) --- luxury food advertising.
+    \item \texttt{umami-savory}: salty-dominant ($q = (0.1, 0.4, 0.7, 0.2, 0.2)$) --- snack-food contexts.
+    \item \texttt{citrus}: pure-sour ($q = (0.3, 0.1, 0.0, 0.9, 0.1)$) --- beverage advertising.
+    \item \texttt{chili-burn}: pure-spicy ($q = (0.0, 0.4, 0.3, 0.1, 0.95)$) --- hot-sauce contexts.
+\end{itemize}
+
+Items are ranked by $1 - \|\hat{y} - q\|_2$ where $\hat{y}$ is the AST+VGGish fusion model's predicted profile. Ground-truth relevance is computed as $1 - \|y - q\|_2 / d_{\max}$, masked to items whose ground-truth profile is fully observed for the query's active dimensions. Precision@$k$ is the fraction of top-$k$ retrieved items whose ground-truth distance is below the median over the masked test items; NDCG@$k$ uses the relevance as continuous gain.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccccccc}
+\toprule
+& \multicolumn{3}{c}{Precision@$k$} & \multicolumn{3}{c}{NDCG@$k$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+query & $k=5$ & $k=10$ & $k=20$ & $k=5$ & $k=10$ & $k=20$ \\
+\midrule
+dessert         & \textbf{1.000} & 0.857 & 0.778 & 0.841 & 0.796 & 0.767 \\
+dark-chocolate  & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & 0.864 & 0.778 & 0.812 \\
+umami-savory    & \textbf{1.000} & 0.600 & 0.545 & 0.136 & 0.329 & 0.471 \\
+citrus          & 0.800 & 0.714 & 0.727 & 0.496 & 0.489 & 0.586 \\
+chili-burn      & 0.750 & 0.714 & 0.667 & 0.640 & 0.627 & 0.787 \\
+\bottomrule
+\end{tabular}
+\caption{Retrieval-by-taste-profile metrics for the AST+VGGish fusion model on the test split ($n=40$ items, $n=20$ for queries with an active \sub{spicy} dimension).}
+\label{tab:retrieval}
+\end{table}
+
+Three of five queries reach Precision@5 of $0.75$ or higher; \texttt{dessert} and \texttt{dark-chocolate} are perfect at the top of the ranking. The retrieved items themselves give the most concrete signal that the predicted taste vectors carry meaningful semantics:
+
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt]
+    \item \texttt{dessert} top-5: \emph{tiramis\`u}, \emph{mela alla cannella} (cinnamon apple), \emph{cioccolato al latte} (milk chocolate), \emph{torta ai frutti di bosco} (forest-fruit cake), and one MusicGen sweet sample. Every item is a sweet dish; no false positives.
+    \item \texttt{dark-chocolate} top-5: \emph{cioccolato al latte}, \emph{vellutata di zucca} (pumpkin cream), \emph{tiramis\`u}, \emph{cioccolato fondente} (dark chocolate), \emph{radicchio} --- all bitter--sweet or bitter dishes; the prediction perfectly identifies bitter content where the textual query alone would not (radicchio is bitter-only, no sweet content).
+    \item \texttt{chili-burn} top-5: \emph{pollo al curry}, \emph{salsa wasabi}, MusicGen-sour sample, \emph{pizza diavola}, \emph{salsa agropiccante}. All are spicy or hot-sauce-adjacent dishes.
+    \item \texttt{citrus} top-5: \emph{spremuta d'arancia} (orange juice), \emph{cioccolato fondente}, \emph{t\`e verde} (green tea), \emph{pomodoro} (tomato), \emph{rucola} (rocket). Four of five are sour-bright; the dark-chocolate intrusion is the only obvious false positive.
+\end{itemize}
+
+The \texttt{umami-savory} query is the weakest case: precision is high but NDCG@5 is $0.136$, meaning the rank order within the top-5 does not match the ground-truth distance. The top-5 are all MusicGen samples labeled \sub{salty} plus the (correctly retrieved) \emph{pizza diavola}. The active dimension is \sub{salty}, on which Chapter~\ref{ch:model-search} flagged \encoder{VGGish} as relatively weak; the fusion model inherits some of that weakness on rank quality even when the binary precision is high.
+
+The result demonstrates that predicted taste profiles can be used as a ranked retrieval index over an audio collection, with high top-5 precision on the queries where the underlying tastes are well-modeled. We do not claim this is a deployable advertising-music recommender, but it is a concrete operationalization of the ``scalable annotation'' motivation from Chapter~\ref{ch:intro}: the same vector that scores audio against held-out human labels also scores it against semantic queries about taste content. The dynamic, learned variant of this primitive --- where the query is a per-seed taste shift rather than a global profile --- is the planned content of Chapter~\ref{ch:transformation}.

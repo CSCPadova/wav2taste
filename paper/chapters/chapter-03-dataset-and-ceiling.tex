@@ -1,0 +1,96 @@
+\chapter{Dataset and Perceptual Ceiling}
+\label{ch:dataset}
+
+This chapter describes the dataset (\S\ref{sec:data-sources}--\S\ref{sec:data-prep}), its split structure and per-target imbalance (\S\ref{sec:data-splits}), and the per-source inter-annotator Pearson $r$ ceiling that bounds any model we report (\S\ref{sec:ceiling}). Folding the ceiling into the data chapter rather than the methodology chapter is deliberate: the ceiling is a property of the labels, not of any model, and every numerical claim in the rest of the report is read against it.
+
+\section{Sources and the unified release}
+\label{sec:data-sources}
+
+Experiments use the \dataset Hugging Face dataset, a normalized aggregation of three sources of audio--taste annotations:
+
+\begin{description}[style=nextline,leftmargin=1.2em]
+    \item[\sub{valentina} (real music, expert annotation).] A real-music collection annotated by an expert listener, used as the test-side generalization probe and as the source with the cleanest labels. 49 raters scored 20 dishes on a 1--7 Likert across all five tastes (each rater scored 10 of the 20 dishes; 17--32 raters per dish).
+    \item[\sub{tasty-musicgen} (generated music, large rater pool).] A collection of MusicGEN-generated stimuli labeled per prompt at generation time, with a follow-up perceptual study collecting 436 ratings across four country groups (JP, ES, IT, Other). \sub{spicy} was not generated for this source. The same data feeds the cross-cultural follow-up of \citet{spaniocrosscultural}.
+    \item[\sub{brayan} (external taste-affect collection).] A recoded version of the Taste \& Affect Music Database \citep{guedes2023taste}, 100 instrumental tracks normed for sweet/bitter/salty/sour and emotion. No spicy ratings, no inter-annotator measurement available to us.
+\end{description}
+
+Each sample provides up to five real-valued taste ratings on $[0, 1]$ together with the metadata column \texttt{audio\_path} pointing to a 15-second mono WAV. Targets are partially observed: the dataset's \texttt{mask} column flags which of the five taste cells are present per sample. Aggregation into the unified Hugging Face release was performed in the sibling project at \texttt{../flavor\_dataset/}; the unification step is documented in \texttt{flavor\_dataset/unified/README.md}, and we treat its output as immutable for the present report.
+
+\section{Splits}
+\label{sec:data-splits}
+
+The dataset ships a deliberate \texttt{split} column with three roles. The training split (269 clips) supports head fitting and full or LoRA fine-tuning. The validation split is used for early stopping and hyperparameter selection. The test split (40 clips) holds out the entire \sub{valentina} real-music subset together with five examples per prompt of \sub{tasty-musicgen}. This construction makes the test set both a generalization probe (the real-music portion is unseen at training time) and a structured fairness check (every generation prompt is represented in both train and test). Splits are not re-shuffled in any experiment.
+
+\paragraph{Per-target imbalance.} Coverage is uneven across tastes by construction. \sub{Sweet} has $\approx 204$ training samples, while \sub{spicy} has only $\approx 46$. This imbalance reflects the source data and is not a sampling artifact. On the test split, the four common tastes appear in $n=40$ samples each, while \sub{spicy} appears in only $n=20$, narrowing the precision of per-target correlation estimates on \sub{spicy}.
+
+\paragraph{Observed taste correlation structure.} The learnable cross-target structure is also uneven. On the train split, the strongest pairwise relation is \sub{bitter}--\sub{sour} ($r \approx 0.655$, $n=173$ jointly observed items), followed by positive \sub{salty}--\sub{sour} ($r \approx 0.445$, $n=175$) and negative \sub{sweet}--\sub{bitter} ($r \approx -0.378$, $n=180$) and \sub{sweet}--\sub{sour} ($r \approx -0.324$, $n=178$). \sub{Spicy} barely overlaps with the other tastes in training: 18 sweet--spicy pairs, 2 salty--spicy, 2 sour--spicy, and 0 bitter--spicy. This matters in two places later. Multi-task heads can plausibly borrow structure for the bitter/sour subspace but have almost no reliable cross-target evidence from which to infer \sub{spicy} (Chapter~\ref{ch:model-search}). The frequency-balance loss-weighting study (Chapter~\ref{ch:model-search}) targets the same sparse target.
+
+\section{Sample preparation}
+\label{sec:data-prep}
+
+Each clip is loaded via \texttt{soundfile}, downmixed to mono if needed, resampled to the encoder's expected sampling rate (each encoder uses its published preprocessing pipeline), and truncated to the first 15 seconds. No data augmentation, normalization, or balancing is applied at this stage. Per-encoder embeddings are precomputed once and cached on disk (Chapter~\ref{ch:methodology}) so that all ablations train on identical inputs.
+
+\section{Inter-annotator Pearson \texorpdfstring{$r$}{r} as the upper bound}
+\label{sec:ceiling}
+
+A test correlation of $r=0.74$ is uninterpretable in isolation: it is bounded by how reproducibly humans agree on the labels themselves. Two of the three sources have published inter-annotator measurements; we use them as the explicit ceiling for any model we report. This follows the explicit ceiling-aware-evaluation convention of \citet{frommholz2026predicting} and \citet{flexer2014interrater,flexer2021interrater}.
+
+\subsection{Valentina (real music)}
+
+49 raters scored 20 dishes on a 1--7 Likert scale across all five tastes, with each rater scoring 10 of the 20 dishes (17--32 raters per dish). After Fisher z-transform aggregation, leave-one-out Pearson $r$ (each rater vs.\ the mean of the remaining raters) is shown in Table~\ref{tab:ceiling-valentina}. Pairwise (rater-pair) $r$ is uniformly lower and serves as the conservative bound; both estimators give the same ranking: \sub{sour} and \sub{sweet} are the most reliably rated, \sub{salty} the least.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+Taste & leave-one-out $r$ & pairwise $r$ \\
+\midrule
+\sub{sour}   & 0.708 & 0.596 \\
+\sub{sweet}  & 0.653 & 0.574 \\
+\sub{spicy}  & 0.611 & 0.508 \\
+\sub{bitter} & 0.556 & 0.435 \\
+\sub{salty}  & 0.487 & 0.308 \\
+\bottomrule
+\end{tabular}
+\caption{Inter-annotator Pearson $r$ on the \sub{valentina} real-music portion of the test split (49 raters $\times$ 20 dishes, Likert 1--7 rescaled to $[0,1]$; values invariant under linear rescaling). Source: \texttt{pearson/valentina.md}.}
+\label{tab:ceiling-valentina}
+\end{table}
+
+\subsection{Tasty-musicgen (generated music)}
+
+436 raters across four country groups (JP, ES, IT, Other) rated 100 MusicGen-generated songs on a 1--5 Likert across four tastes (no \sub{spicy} prompt was generated for this source). After country-wise z-score scale-usage correction, leave-one-out Pearson $r$ between each rater and the rest is in Table~\ref{tab:ceiling-musicgen}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lc}
+\toprule
+Taste & pooled $r$ (country-z) \\
+\midrule
+\sub{sweet}  & 0.391 \\
+\sub{sour}   & 0.309 \\
+\sub{bitter} & 0.188 \\
+\sub{salty}  & 0.118 \\
+\bottomrule
+\end{tabular}
+\caption{Inter-annotator Pearson $r$ on the \sub{tasty-musicgen} generated-music portion of the test split (436 raters $\times$ 100 songs). \sub{Spicy} was not measured for this source. Source: \texttt{pearson/tasty-musicgen.md}.}
+\label{tab:ceiling-musicgen}
+\end{table}
+
+\subsection{Brayan}
+
+The \sub{brayan} collection is used only for training and has no inter-annotator measurement available to us. The original Taste \& Affect Music Database \citep{guedes2023taste} reports per-stimulus rating reliability across the source cohort, but the rescaled version included in our HF dataset is a per-stimulus mean and we do not have rater-level scores to recompute leave-one-out $r$. We do not compute a model-vs-ceiling ratio for brayan-only items; this is documented explicitly in the human-ceiling study output (\texttt{unavailable\_cells}).
+
+\subsection{The 2--3$\times$ noise differential}
+\label{sec:ceiling-differential}
+
+Two patterns matter for the rest of the report.
+
+\paragraph{(a) Source-wise label-noise asymmetry.} Across every taste measured on both sources, valentina inter-rater $r$ is roughly twice tasty-musicgen's, and on \sub{bitter} and \sub{salty} it is over $3\times$. The labels for the generated-music portion are demonstrably noisier than for the real-music portion. This is consistent with \citet{spaniocrosscultural}'s finding that JP/ES/IT cohorts use the rating scale differently for MusicGEN stimuli, and with the broader observation that synthetic stimuli induce higher response-style variance than real-music stimuli.
+
+\paragraph{(b) Reading the model number against the ceiling.} A model with $r=0.5$ on valentina-sour (ceiling $0.71$) recovers about $70\%$ of the consensus signal. A model with $r=0.5$ on musicgen-bitter (ceiling $0.19$) is exceeding individual-rater reliability and is bounded only by consensus stability: it is not ``twice as good'' as the rater, it is fitting consensus structure that no individual rater could provide alone. The Frommholz convention --- read each per-target $R^2$ against per-target factor reliability \citep[McDonald's $\omega$,][]{frommholz2026predicting} --- is structurally identical, with leave-one-out Pearson $r$ standing in for $\omega$. Chapter~\ref{ch:generalization} returns to this when reading the source-specialized prior baseline.
+
+\section{Dataset card and ethical use}
+
+The aggregated dataset \dataset is released under the terms documented in its sibling preparation project (\texttt{../flavor\_dataset/}). Component sources retain their original licenses (real-music collection: as documented by source labels; MusicGen-generated audio: as licensed by Meta's MusicGen release; brayan: per \citealp{guedes2023taste}). Human ratings are aggregated and de-identified. The collection of valentina ratings followed the ethical principles of the Declaration of Helsinki (most recently amended in 2024); the study was classified as zero-risk research per the Committee for Ethical Research (CER) of the University of Trento, and informed consent was collected before participation.

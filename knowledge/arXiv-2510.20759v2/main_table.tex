@@ -1,0 +1,44 @@
+% \footnotesize
+\begin{table}[h]
+\vspace{-0.2cm}
+% \footnotesize   
+\centering
+% \label{tab:overall}
+\scriptsize
+\caption{Main results on the large-scale dataset and MTG-Jamendo against baselines. We measure Mood P@1 to evaluate mood transformation and Genre P@1 and Inst. J@1 to ensure information from the seed embedding is preserved through the mood transformation.}
+\vspace{0.2cm}
+\setlength{\tabcolsep}{5pt} % default ~6pt; try 4–5pt
+\begin{tabular}{@{}lccc@{}} % @{} trims left/right table padding
+%\begin{tabular}{lccc}
+\toprule
+\multirow{2}{*}{\textbf{Large-scale Dataset}} 
+& \textbf{Mood P@1} & \textbf{Genre P@1} &  \\
+& $(N=4)$ & $(N=20)$ &  \\
+\midrule
+\textbf{Ours: $\mathcal{L}_{\text{cosine}} + \mathcal{L}_{\text{triplet}} + \mathcal{L}_{\text{cosBCE}}$  } & 0.96 & 0.32 &  \\
+Baseline: Random & 0.25 & 0.05 \\
+Baseline: Average mood vector  & 1.0 & 0.10 &  \\
+Baseline: Oracle (Top-$1$) & 1.0 & 0.54 &  \\
+Baseline: Oracle (Rand-$100$) & 1.0 & 0.38 &  \\
+\midrule
+\multirow{2}{*}{\textbf{MTG-Jamendo \cite{bogdanov2019mtg}}} 
+& \textbf{Mood P@1} & \textbf{Genre P@1} & \textbf{Inst. J@1} \\
+& $(N=4)$ & $(N=94)$ & $(N=40)$ \\
+\midrule
+\textbf{Ours: $\mathcal{L}_{\text{cosine}} + \mathcal{L}_{\text{triplet}} + \mathcal{L}_{\text{cosBCE}}$  }  & 0.83 &0.29 & 0.45 \\
+Zero-shot from large-scale model  & 0.66 & 0.30 & 0.45\\
+Fine-tuned on large-scale model & 0.68 & 0.29 & 0.41\\
+% \hdashline
+% \midrule
+
+Baseline: Random & 0.25 & 0.01 & 0.04\\
+% Baseline: Average mood vector  & 0.58 & 0.06 & 0.14 \\ this was on the train average vector instead of test
+Baseline: Average mood vector & 0.82 & 0.05 & 0.18 \\
+Baseline: Oracle (Top-$1$)  & 1.0 & 0.16  &  0.48 \\
+Baseline: Oracle (Rand-$100$)  & 1.0 & 0.07  &  0.24 \\
+\bottomrule
+\end{tabular}
+% \caption{Main results on the large-scale dataset and MTG-Jamendo against baselines. We measure Mood P@1 to evaluate mood transformation and Genre P@1 and Inst. J@1 to ensure information from the seed embedding is preserved through the mood transformation.}
+\label{tab:overall}
+\end{table}
+

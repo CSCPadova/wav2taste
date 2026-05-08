@@ -1,31 +1,65 @@
-\documentclass[11pt]{article}
+% =====================================================================
+%  Sonic Taste Regression — internal research report
+% =====================================================================
+%  This is a `report'-style internal reference document. It is the
+%  superset from which a conference paper (ICLR target, ICASSP fallback)
+%  will be carved. Sections that describe experiments not yet executed
+%  are marked with the `placeholder' / `planned' boxes so the report can
+%  be compiled at any moment without losing its visual integrity.
+%
+%  Structure (chapters):
+%   1. Introduction
+%   2. Background
+%   3. Dataset and Perceptual Ceiling
+%   4. Methodology
+%   5. Encoder Model Search
+%   6. Representation Quality and Mechanistic Analysis
+%   7. Source-Stratified Generalization and Stimulus Geometry
+%   8. Taste-Controlled Embedding Transformation [planned]
+%   9. Discussion
+%  10. Limitations and Future Work
+%  11. Conclusion
+%
+%  Appendices:
+%   A. Reproducibility checklist
+%   B. Full per-target tables
+%   C. Retrieval by taste profile
+% =====================================================================
 
-% TODO: vendor iclr2026_conference.sty when ICLR releases the template, then
-%       replace the preamble below with the conference style.
+\documentclass[11pt,a4paper,oneside]{report}
 
 % --- Layout & encoding ------------------------------------------------------
 \usepackage[margin=1in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
+\usepackage{parskip}                  % blank line between paragraphs
 
 % --- Modern typography ------------------------------------------------------
-\usepackage{mathpazo}               % Palatino body + matching math fonts
-\linespread{1.05}                   % slight breathing room for Palatino
-\usepackage[expansion=false]{microtype}  % kerning + protrusion (no font expansion: mathpazo lacks scalable variants)
+\usepackage{mathpazo}                 % Palatino body + matching math fonts
+\linespread{1.07}
+\usepackage[expansion=false]{microtype}
 
 % --- Math, tables, graphics, lists -----------------------------------------
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{booktabs}
+\usepackage{multirow}
 \usepackage{graphicx}
 \usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=3pt}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\usepackage{subcaption}
 
 % --- Color, boxes, references, hyperlinks ----------------------------------
 \usepackage{xcolor}
-\definecolor{accent}{RGB}{0,90,130}      % muted dark teal/blue
+\definecolor{accent}{RGB}{0,90,130}
 \definecolor{accentLight}{RGB}{220,234,242}
+\definecolor{plannedFrame}{RGB}{180,110,40}
+\definecolor{plannedLight}{RGB}{250,238,222}
 
 \usepackage{tcolorbox}
+\tcbuselibrary{breakable,skins}
 \usepackage[round,authoryear,sort&compress]{natbib}
 \usepackage{titlesec}
 
@@ -38,63 +72,111 @@
 ]{hyperref}
 
 % --- Heading style ---------------------------------------------------------
-% Sans-serif headings in the accent color give a clean visual contrast with
-% the serif body and tighten the hierarchy.
+% A clean sans/serif contrast: chapter titles are large sans-serif accents,
+% sections are smaller sans-serif, body stays Palatino serif.
+\titleformat{\chapter}[display]
+    {\sffamily\bfseries\color{accent}}
+    {\fontsize{30}{36}\selectfont Chapter \thechapter}
+    {0.6em}
+    {\fontsize{22}{26}\selectfont}
 \titleformat*{\section}{\Large\sffamily\bfseries\color{accent}}
 \titleformat*{\subsection}{\large\sffamily\bfseries\color{accent!85!black}}
 \titleformat*{\subsubsection}{\normalsize\sffamily\bfseries}
 \titleformat*{\paragraph}{\normalsize\sffamily\bfseries\color{accent!75!black}}
 
-\setcounter{tocdepth}{2}             % TOC: sections + subsections only
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
 
-% --- Placeholder environment ----------------------------------------------
-% Distinct visual marker for sections whose results are not yet computed.
+% --- Boxes for status-aware content ----------------------------------------
 \newtcolorbox{placeholder}[1]{
+    enhanced, breakable,
     colback=accentLight, colframe=accent,
     title={Placeholder: #1},
     fonttitle=\bfseries\sffamily,
     coltitle=white,
-    boxrule=0.6pt,
-    arc=2pt,
+    boxrule=0.6pt, arc=2pt,
+    before skip=6pt, after skip=6pt,
 }
 
-% --- Title metadata -------------------------------------------------------
-\title{\bfseries\sffamily\color{accent}Predicting Taste from Audio:\\[2pt]
-    \large Model Search, Generalization, and Mechanistic Analysis\\
-        for Sonic Taste Regression}
-\author{Matteo Spanio}
-\date{}
+\newtcolorbox{planned}[1]{
+    enhanced, breakable,
+    colback=plannedLight, colframe=plannedFrame,
+    title={Planned experiment: #1},
+    fonttitle=\bfseries\sffamily,
+    coltitle=white,
+    boxrule=0.6pt, arc=2pt,
+    before skip=6pt, after skip=6pt,
+}
+
+\newtcolorbox{contribution}{
+    enhanced, breakable,
+    colback=accentLight!50, colframe=accent!70,
+    boxrule=0.4pt, arc=2pt, left=8pt, right=8pt,
+    before skip=8pt, after skip=8pt,
+}
+
+% --- Convenience macros ----------------------------------------------------
+\newcommand{\dataset}{\texttt{csc-unipd/norm-sonic-seasoning}\xspace}
+\usepackage{xspace}
+\newcommand{\encoder}[1]{\textsc{#1}}
+\newcommand{\sub}[1]{\emph{#1}}
+
+% =====================================================================
+%  Title metadata
+% =====================================================================
+\title{
+    {\sffamily\bfseries\color{accent}\fontsize{22}{26}\selectfont
+        Sonic Taste Regression}\\[6pt]
+    {\sffamily\large\color{accent!75!black}
+        Encoder Model Search, Representation Quality,\\
+        Perceptual Validity, and Controlled Embedding Transformation}\\[10pt]
+    {\normalsize\itshape Internal research report --- reference document for a future conference submission}
+}
+\author{
+    Matteo Spanio\\
+    {\small Centro di Sonologia Computazionale (CSC), Department of Information Engineering}\\
+    {\small University of Padova, Italy --- \texttt{spanio@dei.unipd.it}}
+}
+\date{\today}
+
+% =====================================================================
 
 \begin{document}
 
 \maketitle
 
+\thispagestyle{empty}
+\vspace*{\fill}
 \begin{abstract}
-Humans reliably associate sound with sweetness, bitterness, sourness, saltiness, and spiciness, but contemporary audio models are rarely evaluated on whether they recover these perceptual dimensions. We study sonic taste regression as a model-selection and analysis problem: which audio representation predicts the five taste intensities most accurately, which head and adaptation regime improves it, and what acoustic structure the resulting model is using. We search across nine pretrained audio encoders, five head variants (linear, MLP, heteroscedastic, $k$-NN, Gaussian process), three adaptation regimes (frozen, LoRA, full fine-tuning), and late fusion. The strongest tested system is a Gaussian-process head over the concatenated \textsc{AST}+\textsc{VGGish} embedding ($r{=}0.742\pm0.000$ macro Pearson on the held-out test set, mean over 5 seeds), beating both the strongest single-backbone configuration (\textsc{AST}+GP, $r{=}0.716$) and the bespoke gated-fusion+MLP architecture used in our earlier draft ($r{=}0.736$, single seed). Train-size scaling curves on AST, VGGish, and the fused representation show macro $r$ still rising at $n{=}269$: model-search has not plateaued in the data axis. Source-aware evaluation against inter-rater Pearson $r$ ceilings shows that generated-music labels are markedly noisier than real-music labels, and that fusion is the most consistent configuration across both sources. Mechanistic analyses --- psychoacoustic linear probes, Centered Kernel Alignment between encoders, integrated-gradients saliency on AST mel-spectrograms, and cross-modal verification on synthetic stimuli --- show that successful models rely mostly on spectral cues, that \textsc{AST} and \textsc{VGGish} encode complementary structure, and that pitch and inharmonicity relations remain poorly captured. The result is a model-centric study of what sonic taste prediction can already recover, what still fails, and where the remaining gaps lie.
+\noindent
+This is the internal research report for the \emph{sonic taste regression} project at the CSC, University of Padova. The project asks whether a pretrained audio model can predict five basic-taste intensities --- \sub{sweet}, \sub{bitter}, \sub{salty}, \sub{sour}, \sub{spicy} --- from a single audio clip, and what acoustic and representational structure the resulting model is using. The work belongs to a multi-publication research line that includes a generative complement (\citealp{spanio2025multimodal}, \emph{taste $\rightarrow$ music} via fine-tuned MusicGEN), a dataset-validity backbone (\citealp{spanio2026multimodal}, transfer between human and synthetic FMA labels plus perceptual validation), and a cross-cultural extension of the generative study \citep{spaniocrosscultural}.
+The report consolidates four distinct experimental blocks. (i)~A model-search study over nine pretrained audio encoders, five regression-head variants, three adaptation regimes, and late fusion: the strongest tested system is a Gaussian-process head over the concatenated $[\encoder{AST}\,;\encoder{VGGish}]$ embedding ($r = 0.742 \pm 0.000$ macro Pearson on the held-out test set, mean over five seeds). (ii)~A representation-quality study using psychoacoustic linear probes, Centered Kernel Alignment between encoders, integrated-gradients saliency on the AST mel-spectrogram input, and cross-modal verification on synthetic stimuli grounded in the psychophysical literature. (iii)~A source-stratified, label-noise-adjusted analysis against published inter-annotator Pearson $r$ ceilings on the real-music portion of the test set (49 raters, 20 dishes) and on the generated-music portion (436 raters, 100 songs). (iv)~A planned chapter on a \citeauthor{wilkins2026controllable}-style taste-controlled embedding transformation that adapts a frozen encoder for sonic-seasoning retrieval (``a similar track but sweeter''). Three new evaluation probes are introduced as part of the methodology: a Mahalanobis-distance ambiguity probe (after \citealp{frommholz2026predicting}), a Mantel + Procrustes stimulus-geometry diagnostic (after \citealp{spanio2026multimodal}), and a cross-validated CCA between encoder embeddings and 5-D taste targets. Cross-cutting themes include the \sub{salty} failure mode that recurs across the whole research line, the AST inductive-bias caveat for synthetic FMA labels, and the principled role of the inter-rater ceiling as a per-target upper bound.
 \end{abstract}
+\vspace*{\fill}
+\newpage
 
-\vspace{0.6em}
 {\small\tableofcontents}
-\vspace{0.6em}
 
-\input{sections/introduction}
-\input{sections/related_work}
-\input{sections/dataset}
-\input{sections/methodology}
-\input{sections/benchmark}
-\input{sections/robustness}
-\input{sections/source_eval}
-\input{sections/adaptation}
-\input{sections/fusion}
-\input{sections/imbalance}
-\input{sections/mechanistic}
-\input{sections/scaling}
-\input{sections/limitations}
-\input{sections/conclusion}
+% =====================================================================
+% Chapters
+% =====================================================================
+\input{chapters/chapter-01-introduction}
+\input{chapters/chapter-02-background}
+\input{chapters/chapter-03-dataset-and-ceiling}
+\input{chapters/chapter-04-methodology}
+\input{chapters/chapter-05-encoder-model-search}
+\input{chapters/chapter-06-representation-quality}
+\input{chapters/chapter-07-generalization-and-geometry}
+\input{chapters/chapter-08-taste-controlled-transformation}
+\input{chapters/chapter-09-discussion}
+\input{chapters/chapter-10-limitations-and-future-work}
+\input{chapters/chapter-11-conclusion}
 
+% =====================================================================
 \appendix
-\input{sections/appendix}
-\input{sections/retrieval}
+\input{chapters/appendix-A-reproducibility}
+\input{chapters/appendix-B-per-target-tables}
+\input{chapters/appendix-C-retrieval}
 
 \bibliographystyle{plainnat}
 \bibliography{references}

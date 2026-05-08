@@ -1,0 +1,76 @@
+\chapter{Discussion}
+\label{ch:discussion}
+
+This chapter pulls the threads of the report together along three axes that are larger than any single experiment. \S\ref{sec:disc-what-works} summarizes what works and why. \S\ref{sec:disc-salty} examines the salty failure mode as a cross-cutting empirical fact. \S\ref{sec:disc-ast-bias} bounds the AST inductive-bias caveat from \citet{spanio2026multimodal}. \S\ref{sec:disc-spence} maps the model's behavior onto Spence's three-channel mechanism taxonomy. \S\ref{sec:disc-sibling} situates the contribution against the sibling Padova works and the two adjacent methodological references. \S\ref{sec:disc-implications} closes with implications for sonic-seasoning ML beyond this report.
+
+\section{What works and why}
+\label{sec:disc-what-works}
+
+The report demonstrates three operational findings.
+
+\paragraph{Frozen encoders carry transferable taste signal.} Six of nine pretrained audio backbones beat the prior five-head AST reference on macro $r$, and \emph{all nine} beat it on macro MAE/RMSE. With a Gaussian-process head, AST alone reaches $r = 0.716$ and the simple $[\encoder{AST}\,;\,\encoder{VGGish}]$ concatenation reaches $r = 0.742$ --- on a 269-item training set, on a multi-task masked-MSE loss, on a frozen-encoder transfer regime that takes seconds to train per fold. The signal is there; the methodological challenge is to extract it cleanly. The encoder side of \citet{spanio2026multimodal}'s pipeline now has its own ablation suite, and the AST that produced the FMA-extended labels is itself one of the strongest predictors at inference.
+
+\paragraph{Head choice is at least as important as encoder choice.} The single largest gain in the entire report is the swap from MLP to GP on the same fused embedding ($r = 0.665 \to 0.742$). The next largest is the swap from the prior \encoder{ast-5head-ref} to a multi-task MLP head on the same backbone ($r = 0.556 \to 0.674$). Neither is a representation effect. This matters for ICLR/ICASSP framing: a paper that holds the head fixed and varies only the encoder mis-attributes the gain.
+
+\paragraph{Representation complementarity is real but small.} \encoder{AST} and \encoder{VGGish} share CKA $= 0.831$; the late-fusion gain over the better single backbone is $+0.061$ macro $r$. The plain-concatenation+GP variant captures essentially all of that gain with no learned mixer, suggesting the complementarity is in the linear subspaces the two encoders span, not in some structured interaction a gate has to learn.
+
+\section{The salty failure mode}
+\label{sec:disc-salty}
+
+\sub{Salty} is the single most consistent negative result across the entire research line. \citet{spanio2025multimodal} flag salty as the only taste category for which the fine-tuned MusicGEN does not beat the base model. \citet{spaniocrosscultural} confirm the salty failure across JP/ES/IT cohorts after within-subject z-scoring. \citet{spanio2026multimodal} report that salty has a moderate cross-modal correlation transfer ($\rho = 0.501$) but the lowest inter-rater Pearson $r$ on both sources of our test set ($0.487$ on valentina, $0.118$ on tasty-musicgen). This report adds two more salty-specific findings: \encoder{VGGish} is significantly weaker on salty than on the other tastes ($r = 0.382$ vs $\sim 0.7$ on bitter/sweet), and the imbalance analysis (\S\ref{sec:imbalance-results}) shows that even targeted reweighting cannot rescue the rare \sub{spicy} target on a poorly-aligned encoder, with a parallel (though milder) phenomenon on salty.
+
+Three converging mechanisms explain the pattern.
+
+\paragraph{Acoustic structure.} \citet{wang2021multisensory} ties salty perception to short, articulated sounds with steady rhythm. The dominant genre in our \sub{tasty-musicgen} subset is ambient (because \citealp{spanio2025multimodal} chose ambient as the most neutral genre for the survey design), and ambient music systematically lacks short transients and steady rhythm. The label \emph{salty} is therefore being projected onto music that does not carry it acoustically.
+
+\paragraph{Label noise.} The salty inter-rater Pearson $r$ on valentina is $0.487$ (the lowest of the five tastes) and on tasty-musicgen is $0.118$ (the lowest of the four measured tastes). Even with a perfect encoder, the achievable $r$ on salty is bounded by these ceilings.
+
+\paragraph{Training imbalance.} \sub{Salty} has the second-fewest training samples ($\nu_{\text{salty}} \approx 110$, vs $\sim 200$ for sweet/bitter and $\sim 46$ for spicy), and almost no clean salty stimulus exists in train. The imbalance interacts with the two effects above to produce a particularly thin learning signal.
+
+\paragraph{What follows.} Salty is not a bug to fix, it is an empirical bound. We commit, in the discussion of any future iteration, to reporting salty separately and to framing salty performance against the inter-rater ceiling and the dataset-imbalance facts. Our planned experiments do not promise to lift salty by themselves; the most plausible salty-lifting interventions are dataset-side (collect short-transient stimuli with clear salty ratings) rather than method-side.
+
+\section{The AST inductive-bias caveat}
+\label{sec:disc-ast-bias}
+
+\citet{spanio2026multimodal} explicitly flag that the FMA-extended corpus's synthetic taste labels were generated by an AST trained on the experimental soundtracks corpus, and that the dominance of MFCC + spectral-contrast + spectral-rolloff features in their cross-corpus transfer analysis could partly reflect the AST's inductive bias rather than fully independent convergence. The same caveat applies to our results in two places.
+
+\paragraph{Encoder ranking.} \encoder{AST} is the strongest single backbone on our regressor at $r = 0.674$ (frozen MLP) and $r = 0.716$ (frozen GP). It is also the encoder that produced the synthetic labels for the brayan-adjacent and \sub{tasty-musicgen} subsets of our training data. The risk is that we are partially measuring AST's self-consistency: an AST regressor predicts AST-generated labels well partly because the targets are functions of AST embeddings.
+
+We have two arguments that the bias is bounded, not unbounded. First, \encoder{VGGish} is statistically tied with \encoder{AST} on macro $r$ (CI $[+0.648, +0.669]$ vs $[+0.652, +0.670]$ over five seeds), and \encoder{VGGish} is from a different model family with an entirely different training regime. Second, the test split's \sub{valentina} subset (20 of 40 items) was annotated by an expert listener, not by AST, and the regressor's per-source performance on \sub{valentina} ($r = 0.613$ for AST, $0.661$ for fusion) confirms that the signal generalizes to non-AST-derived labels.
+
+\paragraph{Mechanistic interpretation.} The integrated-gradients saliency (\S\ref{sec:saliency-results}) and the psychoacoustic linear probes (\S\ref{sec:probes-results}) both highlight spectral structure as the dominant cue. This could reflect (a) a genuine perceptual fact (spectral content carries taste-relevant timbre) or (b) AST's training inductive bias bleeding through. \citet{spanio2026multimodal} ask for an ablation restricting features to non-spectral families to disentangle these. Chapter~\ref{ch:limitations} commits to running that ablation.
+
+\section{Mapping onto Spence's three mechanisms}
+\label{sec:disc-spence}
+
+\citet{spence2011crossmodal} distinguishes three potential mechanisms underlying crossmodal correspondences: \emph{structural} (shared neural encoding), \emph{statistical} (regularities in the environment), and \emph{semantic} (shared descriptive language). Reading our results through this taxonomy:
+
+\paragraph{Structural.} The cross-modal correspondence verification (\S\ref{sec:crossmodal-results}) directly tests structural correspondences: the consonance$\to$sweet, dissonance$\to$bitter mapping is the cleanest example, and AST recovers it at full agreement on stimuli the model never trained on. Tempo$\to$spicy is partially recovered. Pitch and inharmonicity are not. The structural axes that \emph{are} recovered are exactly those well-supported by the training data; the ones that are missed (pitch, inharmonicity) are those the training set rarely instantiates.
+
+\paragraph{Statistical.} The model's reliance on spectral psychoacoustic descriptors (\S\ref{sec:probes-results}) and the dominance of spectral contrast / rolloff in the saliency maps (\S\ref{sec:saliency-results}) are statistical correspondences in Spence's sense: they reflect regularities in how the training corpus pairs audio features with taste labels, not necessarily structural perceptual primitives. The same axes show up in the \citet{spanio2026multimodal} cross-modal transfer analysis, suggesting they are stable across both human and synthetic supervision.
+
+\paragraph{Semantic.} We do not test semantic correspondences directly (the encoder takes audio in, no captioning). The \encoder{CLAP} encoder is the closest thing we have to a semantic-aware backbone (it was trained on audio--text pairs), and yet CLAP underperforms the AudioSet-supervised models on this task. This is informative: the semantic correspondences that exist in the literature (calling melodies ``sweet'' or voices ``bitter''; the Italian \emph{dolce}) are mediated by language and may not transfer through a CLAP-style audio--text alignment without explicit taste-relevant text supervision.
+
+\paragraph{Implication.} The model captures the structural axes the training data instantiates, leverages statistical regularities of the spectral envelope, and does not exploit semantic correspondences mediated by language. Future work could extend the encoder suite with a taste-aware text-conditioned model (e.g., a CLAP fine-tuned on Spanio 2025's captioned dataset).
+
+\section{Position relative to sibling and adjacent works}
+\label{sec:disc-sibling}
+
+The report sits at the intersection of three lines.
+
+\paragraph{The Padova line.} \citet{spanio2025multimodal} demonstrated \emph{taste $\rightarrow$ music} via fine-tuned MusicGEN. \citet{spaniocrosscultural} extended that result cross-culturally. \citet{spanio2026multimodal} validated the dataset side. The present report does \emph{music $\rightarrow$ taste}, the inverse arrow. Together, the four works form a closed perceptual loop. We do not run the loop-closing experiment here (generate with the fine-tuned MusicGEN, recover the prompt with our regressor) but we keep that as the natural next paper. The most important consequence of the inversion is that the same dataset (\dataset) underlies both arrows, so any conclusion that survives both directions is robust to dataset-specific artifacts in either alone.
+
+\paragraph{The controllable-retrieval line.} \citet{wilkins2026controllable} provide the template for the planned Chapter~\ref{ch:transformation}. The transfer is direct (replace one-hot mood with 5-D taste, replace MULE with \encoder{AST}+\encoder{VGGish}, keep the loss), and the cost is bounded.
+
+\paragraph{The subjective-prediction line.} \citet{frommholz2026predicting} provide the methodological grounding for treating the inter-rater ceiling as the upper bound on any model. Their per-dimension predictability vs.\ factor-reliability plot ($r = 0.64$, $p = 0.003$) and Mahalanobis ambiguity probe both transfer to our setting and are designed in Chapter~\ref{ch:methodology}, executed in Chapter~\ref{ch:generalization}. The lesson from their UX-sounds work is that even modest $R^2 = 0.16$ is publishable when the perceptual ceiling is itself low; the same logic applies to our $r \approx 0.74$ on a five-target task with two of those targets having inter-rater $r$ below 0.5.
+
+\section{Implications for sonic-seasoning machine learning}
+\label{sec:disc-implications}
+
+Three implications go beyond the immediate report.
+
+\paragraph{Sensory dimensions are a legitimate target for representation learning.} The HEAR benchmark \citep{turian2022hear} and the MER survey \citep{kang2024music} do not include chemical senses. Our report and \citet{spanio2026multimodal,spanio2025multimodal} taken together establish the empirical viability of the task --- the signal is there, multiple encoders can extract it, the predicted vectors carry retrieval-relevant semantics. We propose taste as a candidate dimension for the next generation of audio benchmarks.
+
+\paragraph{Inter-rater ceilings should be a default reporting convention.} Every per-target metric in this report is read against the per-target inter-rater ceiling on the matching source. We argue this should generalize to any subjective-perceptual prediction task: report alongside the human ceiling, ratio against it, and let readers see the model number relative to what reproducibility allows.
+
+\paragraph{Frozen encoder + cached embedding + small head is a mature template.} Both \citet{wilkins2026controllable} (mood retrieval) and \citet{frommholz2026predicting} (UX-sound prediction) and the present report all converge on this architecture. The encoder caches make ablation cheap, the small heads bound overfitting, and the architecture survives across loss families (regression, retrieval, classification). For low-N subjective-perceptual prediction tasks, this should be the default starting point.
