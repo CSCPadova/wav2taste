@@ -1,0 +1,75 @@
+[project]
+name = "wav2taste"
+version = "0.1.0"
+description = "Modular audio-encoder ablation suite for predicting sweet/bitter/salty/sour/spicy ratings from sound."
+readme = "README.md"
+authors = [
+    { name = "Matteo Spanio", email = "spanio@dei.unipd.it" }
+]
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["audio", "music-information-retrieval", "crossmodal", "taste", "multimodal", "mir"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Analysis",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "datasets[audio]>=4.8.5",
+    "huggingface-hub[cli]>=0.26,<1",
+    "librosa>=0.11.0",
+    "mule-torch>=0.2.0",
+    "numpy>=2.4.4",
+    "omar-rq>=0.2.1",
+    "pandas>=3.0.2",
+    "peft>=0.14,<1",
+    "panns-inference>=0.1.1",
+    "scikit-learn>=1.8.0",
+    "soundfile>=0.13.1",
+    "torch>=2.11.0",
+    "torchaudio>=2.11.0",
+    "torchvggish>=0.2",
+    "tqdm>=4.67.3",
+    "transformers>=4.50,<5",
+]
+
+[project.urls]
+Homepage = "https://github.com/CSCPadova/wav2taste"
+Repository = "https://github.com/CSCPadova/wav2taste"
+"Model weights" = "https://huggingface.co/csc-unipd/wav2taste"
+"MULE weights" = "https://huggingface.co/matteospanio/mule"
+Dataset = "https://huggingface.co/datasets/csc-unipd/sonic-seasoning"
+
+[project.scripts]
+# One command, subcommands dispatched in wav2taste.cli. `wav2taste <cmd> --help`.
+wav2taste = "wav2taste.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9.5,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "scipy>=1.17.1",
+    "seaborn>=0.13.2",
+]
+# Optional extras for the GPU-first ONNX inference path (export + mass extraction).
+# Kept out of the core deps so the ablation suite stays lean. Install with:
+#   uv sync --group onnx
+# On the GPU cluster install `onnxruntime-gpu` *instead of* `onnxruntime`
+# (the two packages conflict if both are present).
+onnx = [
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
+    "pyarrow>=17",
+]
+# MULE is provided by `mule-torch` (a core dependency above): an
+# ONNX-exportable, pure-torch port of the SF-NFNet-F0 backbone whose weights
+# live on the HF Hub (matteospanio/mule). It carries no librosa/TensorFlow
+# pin, so the old conflict with our librosa>=0.11 is gone and the `mule`
+# encoder is a first-class, batched, GPU-native registry entry. The legacy
+# TensorFlow/Keras MULE (sxmp-mule) and its standalone caching scripts +
+# dedicated venv have been removed entirely.
