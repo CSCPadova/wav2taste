@@ -1,6 +1,6 @@
 # wav2taste
 
-[![arXiv](https://img.shields.io/badge/arXiv-XXXX.XXXXX-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/XXXX.XXXXX)
+[![arXiv](https://img.shields.io/badge/arXiv-2607.03296-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2607.03296)
 [![HF Dataset](https://img.shields.io/badge/🤗%20Dataset-sonic--seasoning-FFD21E)](https://huggingface.co/datasets/csc-unipd/sonic-seasoning)
 [![HF Models](https://img.shields.io/badge/🤗%20Models-wav2taste-FFD21E)](https://huggingface.co/csc-unipd/wav2taste)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
