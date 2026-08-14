@@ -18,7 +18,6 @@ from torch.utils.data import DataLoader, Dataset
 from wav2taste.analysis import (
     PredictionBundle,
     attach_sources,
-    bootstrap_macro_ci,
     bundle_macro_metrics,
     bundle_metrics,
     load_prediction_bundle,
@@ -30,7 +29,6 @@ from wav2taste.analysis import (
 from wav2taste.cache import DEFAULT_CACHE_ROOT, build_cache, cache_exists, load_cache
 from wav2taste.constants import DATASET_ID, TARGETS
 from wav2taste.diagnostics import (
-    cca_report,
     crossvalidated_cca,
     geometry_report,
     mahalanobis_ambiguity,
@@ -2268,7 +2266,7 @@ def run_temporal_stats(args: argparse.Namespace) -> None:
         f"- Tracks (>=2 chunks): {len(per_track_rows)}",
         f"- Chunks per track: median {int(np.median(n_chunks))}, "
         f"mean {np.mean(n_chunks):.1f}, max {int(np.max(n_chunks))}",
-        f"- Total variation (mean L2 of adjacent-chunk taste-vector differences):",
+        "- Total variation (mean L2 of adjacent-chunk taste-vector differences):",
         f"  - median {np.median(tvs):.3f}",
         f"  - mean {np.mean(tvs):.3f} +/- {np.std(tvs):.3f}",
         f"  - q25={np.quantile(tvs, 0.25):.3f}, q75={np.quantile(tvs, 0.75):.3f}",
@@ -2997,6 +2995,7 @@ def run_audio_band_knockout(args: argparse.Namespace) -> None:
     boundaries as ``run_mel_band_knockout``).
     """
     from scipy.signal import butter, sosfiltfilt
+
     from wav2taste.data import TasteDataset
     from wav2taste.encoders import build_encoder
     from wav2taste.model import TasteRegressor
@@ -3137,7 +3136,6 @@ def _load_transformation_corpus(
     Returns ``(X, T, G, tr, va, te)`` where the last three are boolean
     masks over the rows of ``X``/``T``/``G``.
     """
-    import json as _json
 
     if source not in ("fma", "ground-truth"):
         raise ValueError(f"unknown source {source!r}")
@@ -3284,13 +3282,11 @@ def run_transformation(args: argparse.Namespace) -> None:
          / Oracle-Rand100 baselines.
       6. Save all metrics + per-loss heads to args.output_dir.
     """
-    import json as _json
     from wav2taste.transformation import (
         TransformationHead,
         build_taste_bucket_index,
         discretise_centroid,
         discretise_taste_axis,
-        triplet_cosine_cosbce_loss,
     )
 
     out = args.output_dir or Path("runs") / f"transform_{args.encoder.replace(',', '+')}"
@@ -3588,8 +3584,8 @@ def _evaluate_transformation_cross_corpus(
 
 def _train_transformation_head(
     *,
-    head: "nn.Module",
-    opt: "optim.Optimizer",
+    head: nn.Module,
+    opt: optim.Optimizer,
     X_tr: Tensor, T_tr: Tensor,
     bucket,
     lambdas: tuple[float, float, float],
@@ -3724,7 +3720,6 @@ def _sample_queries(
     index was built on FMA but the retrieval corpus is the HF cache).
     Defaults to ``T_tr`` when not given.
     """
-    from wav2taste.transformation import discretise_taste_axis
 
     seed_pool = np.arange(X_te.shape[0])
     rng.shuffle(seed_pool)
@@ -4524,7 +4519,6 @@ def build_parser() -> argparse.ArgumentParser:
     layer = sub.add_parser("layer-ablation",
                            help="probe each transformer layer's pooled embedding "
                                 "(requires a layered cache built with `wav2taste cache --layered`)")
-    from wav2taste.encoders import list_encoders as _list_encs_layer
     layer.add_argument("--encoder", required=True,
                        choices=("ast", "hubert", "mert", "clap", "omar-rq"))
     layer.add_argument("--cache-root", type=Path, default=DEFAULT_CACHE_ROOT)

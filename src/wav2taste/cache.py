@@ -20,7 +20,7 @@ import argparse
 import contextlib
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -156,7 +156,7 @@ def build_cache(
         "sample_rate": encoder.sample_rate,
         "max_seconds": max_seconds,
         "n_items": len(embeddings),
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     if layered and n_layers is not None:
         meta["n_layers"] = n_layers

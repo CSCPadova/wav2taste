@@ -32,7 +32,7 @@ import gc
 import json
 import logging
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -362,7 +362,7 @@ def merge_shards(
         "n_failed": len(failed),
         "n_tracks": len(track_index),
         "n_shards": len(shard_files),
-        "merged_at": datetime.now(tz=timezone.utc).isoformat(timespec="seconds"),
+        "merged_at": datetime.now(tz=UTC).isoformat(timespec="seconds"),
     }, indent=2))
     if failed:
         (out_dir / "failed.json").write_text(

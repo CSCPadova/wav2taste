@@ -43,7 +43,6 @@ from wav2taste.constants import TARGETS
 from wav2taste.model import TasteRegressor
 from wav2taste.study import GatedFusionRegressor
 
-
 # =====================================================================
 #   Cache loading
 # =====================================================================

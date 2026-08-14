@@ -43,7 +43,6 @@ from torch.utils.data import Dataset
 
 from wav2taste.constants import TARGETS
 
-
 # =====================================================================
 #   Dataset
 # =====================================================================

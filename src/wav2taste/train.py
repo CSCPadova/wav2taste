@@ -348,7 +348,12 @@ def train_one_run(cfg: TrainConfig) -> dict:
             freeze_encoder=(tune_mode == "frozen"),
         ).to(device)
         train_loader = DataLoader(
-            TasteDataset("train", target_sr=encoder.sample_rate, max_seconds=cfg.max_seconds, dataset_id=cfg.dataset_id),
+            TasteDataset(
+                "train",
+                target_sr=encoder.sample_rate,
+                max_seconds=cfg.max_seconds,
+                dataset_id=cfg.dataset_id,
+            ),
             batch_size=cfg.batch_size, shuffle=True, collate_fn=collate,
         )
         val_loader = DataLoader(
@@ -435,7 +440,11 @@ def train_one_run(cfg: TrainConfig) -> dict:
 
         if val_loss < best_val - 1e-6:
             best_val = val_loss
-            torch.save({"state_dict": model.state_dict(), "config": asdict(cfg) | {"output_dir": str(cfg.output_dir), "cache_root": str(cfg.cache_root)}}, best_path)
+            config = asdict(cfg) | {
+                "output_dir": str(cfg.output_dir),
+                "cache_root": str(cfg.cache_root),
+            }
+            torch.save({"state_dict": model.state_dict(), "config": config}, best_path)
             no_improve = 0
         else:
             no_improve += 1

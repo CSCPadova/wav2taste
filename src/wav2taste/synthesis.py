@@ -83,7 +83,9 @@ def click_track(
     interval = int(round(60.0 / bpm * sr))
     click_len = max(1, int(round(click_ms / 1000.0 * sr)))
     # short percussive burst with exponential decay
-    click = np.exp(-np.linspace(0, 5, click_len, dtype=np.float32)) * np.random.default_rng(0).standard_normal(click_len).astype(np.float32)
+    decay = np.exp(-np.linspace(0, 5, click_len, dtype=np.float32))
+    noise = np.random.default_rng(0).standard_normal(click_len).astype(np.float32)
+    click = decay * noise
     for start in range(0, n - click_len, interval):
         y[start : start + click_len] += click
     return _finalize(y, sr)

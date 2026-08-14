@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -72,7 +72,7 @@ def load_prediction_bundle(path: Path) -> PredictionBundle:
     )
 
 
-@lru_cache(maxsize=None)
+@cache
 def source_map(dataset_id: str, split: str) -> dict[str, str]:
     ds = load_dataset(dataset_id, split="train")
     ds = ds.filter(lambda row: row["split"] == split)
