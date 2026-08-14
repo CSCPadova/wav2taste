@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python }}
+
+      # Core + dev only: no extras, so no datasets, no scikit-learn, no transformers.
+      # This is the install the tests have to pass on, and it is also what `pip install
+      # wav2taste` gives a user.
+      #
+      # No CPU-wheel index here even though the runner has no GPU and the PyPI torch for
+      # Linux is the CUDA build. Passing one would either fight `uv.lock` or, if the lock
+      # were regenerated with it, pin `torch==2.13.0+cpu` for everyone — and this is a repo
+      # whose training runs on a cluster. The download is cached by setup-uv after the
+      # first run; correctness for GPU users is worth more than a few minutes here.
+      - name: Sync
+        run: uv sync
+
+      - name: Lint
+        run: uv run ruff check .
+
+      # The tests marked `weights` download the released head and the frozen encoders;
+      # they are the release check, not the pull-request check.
+      - name: Test
+        run: uv run pytest -q -m "not weights"
+
+      # The split only holds if nothing sneaks back into the core. A dependency added to
+      # `[project.dependencies]` by habit would pass every test above and quietly put the
+      # training stack back into the deployment image, so it is asserted rather than hoped.
+      - name: The core install stays lean
+        run: |
+          uv run python - <<'PY'
+          import importlib.util
+
+          extras_only = [
+              "datasets", "sklearn", "peft", "transformers",
+              "panns_inference", "omar_rq", "librosa", "scipy",
+              "matplotlib", "seaborn", "onnx", "onnxruntime", "pyarrow",
+          ]
+          leaked = [name for name in extras_only if importlib.util.find_spec(name) is not None]
+          assert not leaked, (
+              f"these belong to an extra but are installed in the core: {leaked}. "
+              "Move them back to [project.optional-dependencies]."
+          )
+          print("core is lean:", len(extras_only), "packages checked, none present")
+          PY
+
+      # An sdist/wheel that does not build is a release that fails at the worst moment.
+      - name: Build
+        run: uv build
+
+  # The advertised example, once per push to master: `load_taste_model("vggish+mule")`
+  # downloads the head plus two frozen encoders, so it does not belong on every PR.
+  weights:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - run: uv sync
+      - name: The README's first example actually runs
+        run: uv run pytest -q -m weights
