@@ -18,7 +18,7 @@ import json
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -139,7 +139,7 @@ def build_feature_cache(
         feature_names=FEATURE_NAMES,
         features=features,
         sample_rate=sample_rate,
-        created_at=datetime.now(timezone.utc).isoformat(),
+        created_at=datetime.now(UTC).isoformat(),
     )
     meta_path.write_text(
         json.dumps(

@@ -16,7 +16,6 @@ project accepts (front-end drift is tolerated).
 
 from __future__ import annotations
 
-import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 

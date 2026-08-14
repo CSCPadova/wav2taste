@@ -244,7 +244,7 @@ def _row_targets(row: dict[str, str]) -> tuple[np.ndarray, np.ndarray]:
     )
     targets = np.zeros(len(TARGETS), dtype=np.float32)
     mask = np.zeros(len(TARGETS), dtype=np.float32)
-    for c, taste, col in zip(range(len(TARGETS)), TARGETS, columns):
+    for c, col in zip(range(len(TARGETS)), columns):
         value = _to_float(row.get(col, ""))
         if np.isnan(value):
             continue

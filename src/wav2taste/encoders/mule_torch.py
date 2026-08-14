@@ -24,7 +24,6 @@ original TF pipeline end-to-end).
 
 from __future__ import annotations
 
-import torch
 from torch import Tensor
 
 from wav2taste.encoders.base import AudioEncoder

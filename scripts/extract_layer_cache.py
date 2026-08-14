@@ -21,7 +21,7 @@ import argparse
 import json
 import shutil
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import torch
@@ -84,7 +84,7 @@ def main() -> None:
         "derived_from": args.source_encoder,
         "layer": int(args.layer),
         "embedding_dim": embedding_dim,
-        "created_at": datetime.now(tz=timezone.utc).isoformat(timespec="seconds"),
+        "created_at": datetime.now(tz=UTC).isoformat(timespec="seconds"),
     })
     out_meta.pop("n_layers", None)
     dst["meta"].write_text(json.dumps(out_meta, indent=2))

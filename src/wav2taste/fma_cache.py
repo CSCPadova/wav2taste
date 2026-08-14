@@ -33,7 +33,7 @@ import contextlib
 import json
 import logging
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -262,7 +262,7 @@ def _write_meta(cache_root: Path, encoder_name: str, encoder, *, n_records: int,
         "sample_rate": int(encoder.sample_rate),
         "chunk_seconds": float(chunk_seconds),
         "n_records_total": int(n_records),
-        "created_at": datetime.now(tz=timezone.utc).isoformat(timespec="seconds"),
+        "created_at": datetime.now(tz=UTC).isoformat(timespec="seconds"),
     }
     (cache_dir(cache_root, encoder_name) / "meta.json").write_text(
         json.dumps(meta, indent=2),
@@ -501,7 +501,7 @@ def merge_shards(
         "n_failed": len(failed),
         "n_tracks": len(track_index),
         "n_shards": len(shard_files),
-        "merged_at": datetime.now(tz=timezone.utc).isoformat(timespec="seconds"),
+        "merged_at": datetime.now(tz=UTC).isoformat(timespec="seconds"),
     }, indent=2))
     log.info(
         "merged %d shards into %s: %d records across %d tracks (%d failed)",

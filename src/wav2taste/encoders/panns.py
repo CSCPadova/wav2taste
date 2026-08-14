@@ -13,9 +13,8 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from panns_inference.models import Cnn14
-
 import torch
+from panns_inference.models import Cnn14
 from torch import Tensor
 from torch.hub import download_url_to_file
 

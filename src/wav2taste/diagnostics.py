@@ -27,7 +27,6 @@ from scipy.stats import spearmanr
 
 from wav2taste.analysis import PredictionBundle
 
-
 # =====================================================================
 #   Helpers
 # =====================================================================
