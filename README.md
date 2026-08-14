@@ -18,7 +18,7 @@ Two ways in:
 ## Use a pretrained taste model
 
 ```bash
-pip install git+https://github.com/CSCPadova/wav2taste
+pip install wav2taste
 # or, in this repo:  uv sync
 ```
 
@@ -32,8 +32,31 @@ print(model.predict("song.wav"))
 
 The head is downloaded from [`csc-unipd/wav2taste`](https://huggingface.co/csc-unipd/wav2taste); the frozen audio encoders come from their own upstream repos. Inference needs no access to the private training dataset. Available model names (`wav2taste.PRETRAINED`):
 
-- single encoders: `mfcc`, `clap`, `mert`, `ast`, `encodec`, `vggish`, `hubert`, `panns`, `omar-rq`, `mule`
-- gated fusions: `ast+vggish`, `ast+mule`, `vggish+mule` (best), `clap+mule`, `clap+vggish`, `ast+vggish+mule`, `clap+ast+vggish+mule`
+- single encoders: `mfcc`, `vggish`, `mule` — plus `clap`, `mert`, `ast`, `encodec`, `hubert`, `panns`, `omar-rq` with the `encoders` extra
+- gated fusions: `vggish+mule` (best) — plus `ast+vggish`, `ast+mule`, `clap+mule`, `clap+vggish`, `ast+vggish+mule`, `clap+ast+vggish+mule` with the `encoders` extra
+
+### Install size, and the extras
+
+`pip install wav2taste` gets you **inference**: torch, the two encoders of the best fusion,
+and the loader. Nothing else — no dataset pipeline, no scikit-learn, no plotting.
+
+| Extra | Adds | For |
+|---|---|---|
+| *(none)* | torch, torchaudio, soundfile, torchvggish, mule-torch | scoring audio with `mfcc`, `vggish`, `mule`, `vggish+mule` |
+| `encoders` | transformers, panns-inference, omar-rq | the other seven encoders and their fusions |
+| `train` | + datasets, peft, scikit-learn | `wav2taste cache` / `train` / `eval` |
+| `analysis` | librosa, scipy, scikit-learn, matplotlib, seaborn | `wav2taste study`, the probes, the diagnostics |
+| `onnx` | onnx, onnxruntime, pyarrow | `wav2taste export` / `extract` |
+| `all` | everything above | reproducing the paper end to end |
+
+```bash
+pip install 'wav2taste[all]'     # reproducing the paper
+pip install 'wav2taste[encoders]'  # all ten encoders, no training stack
+```
+
+The encoder registry degrades one encoder at a time: a missing extra removes exactly the
+encoders that need it and leaves the rest working, and `wav2taste <command>` tells you which
+extra to install rather than which module Python could not find.
 
 > **Weights license:** the trained heads are released under **CC-BY-NC-4.0** (they derive from a non-commercial dataset and from MULE's CC-BY-NC weights). The *code* in this repository is Apache-2.0 (see [License](#license)).
 

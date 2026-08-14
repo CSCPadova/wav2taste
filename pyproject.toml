@@ -1,7 +1,7 @@
 [project]
 name = "wav2taste"
 version = "0.1.0"
-description = "Modular audio-encoder ablation suite for predicting sweet/bitter/salty/sour/spicy ratings from sound."
+description = "Predict sweet/bitter/salty/sour/spicy ratings from audio, with swappable encoders."
 readme = "README.md"
 authors = [
     { name = "Matteo Spanio", email = "spanio@dei.unipd.it" }
@@ -12,29 +12,76 @@ keywords = ["audio", "music-information-retrieval", "crossmodal", "taste", "mult
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Topic :: Multimedia :: Sound/Audio :: Analysis",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
 ]
 requires-python = ">=3.11,<3.13"
+
+# The inference core, and nothing else. `pip install wav2taste` has to be enough to run
+# the README's example — `load_taste_model("vggish+mule").predict(...)` — because that is
+# what most people come here for, and a package whose advertised first command needs an
+# extra is a package that lies in its first paragraph.
+#
+# Everything the *training* and *analysis* pipelines need is an extra. Before this split
+# a `pip install wav2taste` pulled datasets, pandas, scikit-learn and peft to score one
+# WAV file; the deployment image for a single head carried the whole ablation suite.
+#
+# `torchvggish` and `mule-torch` stay in the core although they are encoder-specific:
+# together they are the default fusion head, they declare almost nothing themselves
+# (mule-torch adds only safetensors), and putting them behind an extra would move the
+# advertised path out of the default install for a few megabytes.
+#
+# tqdm is here because huggingface-hub already brings it: declaring it is honest about
+# `cache.py` importing it, and costs nothing.
 dependencies = [
-    "datasets[audio]>=4.8.5",
-    "huggingface-hub[cli]>=0.26,<1",
-    "librosa>=0.11.0",
+    "huggingface-hub>=0.26,<1",
     "mule-torch>=0.2.0",
     "numpy>=2.4.4",
-    "omar-rq>=0.2.1",
-    "pandas>=3.0.2",
-    "peft>=0.14,<1",
-    "panns-inference>=0.1.1",
-    "scikit-learn>=1.8.0",
     "soundfile>=0.13.1",
     "torch>=2.11.0",
     "torchaudio>=2.11.0",
     "torchvggish>=0.2",
     "tqdm>=4.67.3",
+]
+
+[project.optional-dependencies]
+# The encoders that are not in the default fusion. Each one degrades on its own: the
+# registry imports every encoder module inside a try/except, so a missing package removes
+# that encoder and leaves the rest working (see `encoders/__init__.py`).
+encoders = [
+    "omar-rq>=0.2.1",
+    "panns-inference>=0.1.1",
     "transformers>=4.50,<5",
 ]
+# Reproducing the paper: the dataset pipeline, the head trainer, the metrics.
+train = [
+    "wav2taste[encoders]",
+    "datasets[audio]>=4.8.5",
+    "peft>=0.14,<1",
+    "scikit-learn>=1.8.0",
+]
+# The studies in `study.py`, the probes and the diagnostics — statistics and plots.
+analysis = [
+    "librosa>=0.11.0",
+    "matplotlib>=3.9",
+    "scikit-learn>=1.8.0",
+    "scipy>=1.17.1",
+    "seaborn>=0.13.2",
+]
+# The GPU-first ONNX path: `wav2taste export` and `wav2taste extract`.
+# On a CUDA host install `onnxruntime-gpu` *instead of* `onnxruntime`; the two conflict
+# if both are present.
+onnx = [
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
+    "pyarrow>=17",
+]
+all = ["wav2taste[analysis,encoders,onnx,train]"]
 
 [project.urls]
 Homepage = "https://github.com/CSCPadova/wav2taste"
@@ -53,23 +100,35 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "scipy>=1.17.1",
-    "seaborn>=0.13.2",
+    "pytest>=8",
+    "ruff>=0.6",
 ]
-# Optional extras for the GPU-first ONNX inference path (export + mass extraction).
-# Kept out of the core deps so the ablation suite stays lean. Install with:
-#   uv sync --group onnx
-# On the GPU cluster install `onnxruntime-gpu` *instead of* `onnxruntime`
-# (the two packages conflict if both are present).
-onnx = [
-    "onnx>=1.17",
-    "onnxruntime>=1.20",
-    "pyarrow>=17",
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "weights: downloads the released head and the frozen encoders; skipped unless asked for",
 ]
-# MULE is provided by `mule-torch` (a core dependency above): an
-# ONNX-exportable, pure-torch port of the SF-NFNet-F0 backbone whose weights
-# live on the HF Hub (matteospanio/mule). It carries no librosa/TensorFlow
-# pin, so the old conflict with our librosa>=0.11 is gone and the `mule`
-# encoder is a first-class, batched, GPU-native registry entry. The legacy
-# TensorFlow/Keras MULE (sxmp-mule) and its standalone caching scripts +
-# dedicated venv have been removed entirely.
+
+[tool.ruff]
+# Was 100 and had never been run: the tree had 168 findings the day CI was added. 120 is
+# what this code actually writes — numeric and plotting lines are wide — and it leaves 15
+# real violations instead of 107 cosmetic ones.
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+# Not a mechanical fix: every `zip` needs a human decision about whether the two sides must
+# have equal length, and guessing wrong turns a silent truncation into a crash or the other
+# way round. Left for a change that can look at each one.
+ignore = ["B905"]
+
+[tool.ruff.lint.per-file-ignores]
+# `study.py` is the paper-studies module — three thousand lines of analysis and plotting
+# that carry most of the pre-existing debt. Cleaning it is its own change; this one is
+# about packaging, and an ignore that names the file is visible debt rather than a rule
+# quietly switched off everywhere.
+"src/wav2taste/study.py" = ["B007", "E501", "E741", "F841"]
