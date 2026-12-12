@@ -304,12 +304,15 @@ Run `wav2taste study <subcommand> --help` for the full argument list (the table 
 If you use this work, please cite the CBMI 2026 paper:
 
 ```bibtex
-@inproceedings{spanio2026taste,
-  title     = {Taste-aware music retrieval from audio embeddings},
+@inproceedings{11808335,
   author    = {Spanio, Matteo and Rod{\`a}, Antonio},
-  booktitle = {Proceedings of the International Conference on Content-Based Multimedia Indexing (CBMI)},
-  year      = {2026},
-}
+  booktitle={2026 IEEE International Conference on Content-Based Multimedia Indexing (CBMI)}, 
+  title={Taste-aware music retrieval from audio embeddings}, 
+  year={2026},
+  pages={1-8},
+  keywords={Modeling;Multiple signal classification;Music;Printing;Testing;Labeling;Ranking (statistics);Head;Probes;Indexing;music information retrieval;crossmodal learning;content-based retrieval;sonic seasoning},
+  doi={10.1109/CBMI70236.2026.11808335}}
+
 ```
 
 ## Handling missing ratings
